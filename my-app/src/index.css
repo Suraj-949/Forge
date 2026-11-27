@@ -1,81 +1,180 @@
 @import "tailwindcss";
 
 /*
- * Forge design tokens — dark only.
+ * Design philosophy:
+ * - Soft charcoal backgrounds instead of pure black.
+ * - Muted surfaces with subtle visual separation.
+ * - Warm off-white typography.
+ * - Neutral primary actions.
+ * - Soft, earthy priority colors.
+ * - Green reserved for success and positive progress.
  *
- * Source of truth for the whole app. Components use semantic names
- * (bg-surface, text-content-muted, border-border) and never a raw hex value,
- * so retheming is a change to this file alone.
+ * All components should use semantic Tailwind classes.
+ * Avoid hardcoding HEX values inside components.
+ *
+ * To retheme the entire application, update tokens here.
  */
 
 @theme {
-    /* ---- Accents -------------------------------------------------------- */
-    --color-primary: #ff7a00;
-    --color-primary-hover: #ea7200;
-    --color-primary-active: #d16800;
-    --color-primary-soft: #ff7a001f;
-    --color-primary-border: #4a2c0d;
-    --color-primary-contrast: #171717;
 
-    /* HIGH priority badge — warm orange/brown, softer than the accent fill */
-    --color-high-soft: #3d2410;
-    --color-high-text: #f5923c;
+    /* ========================================================
+       1. PRIMARY ACCENT
+       ========================================================
+       Neutral off-white instead of bright orange.
+       Used for primary buttons, active elements and highlights.
+    */
 
-    /* MEDIUM priority badge — muted brown/grey */
-    --color-medium-soft: #2e2820;
-    --color-medium-text: #b08968;
+    --color-primary: #e6e5e3;
+    --color-primary-hover: #ffffff;
+    --color-primary-active: #c9c7c3;
+    --color-primary-soft: #ffffff0d;
+    --color-primary-border: #454545;
+    --color-primary-contrast: #191919;
 
-    /* LOW priority badge — dark grey */
-    --color-low-soft: #242424;
-    --color-low-text: #8a8a8a;
 
-    --color-secondary: #22c55e;
-    --color-secondary-hover: #1ca350;
-    --color-secondary-soft: #22c55e1a;
-    --color-secondary-border: #14532d;
-    --color-secondary-contrast: #171717;
+    /* ========================================================
+       2. PRIORITY COLORS
+       ========================================================
+       Muted Notion-inspired colors.
+       Avoid overly saturated badge backgrounds.
+    */
 
-    --color-danger: #ef4444;
-    --color-danger-hover: #dc2626;
-    --color-danger-soft: #ef44441f;
-    --color-danger-border: #5c1f1f;
+    /* High priority — muted terracotta */
+    --color-high-soft: #4a2925;
+    --color-high-text: #e68b79;
+
+    /* Medium priority — muted warm yellow */
+    --color-medium-soft: #4a3b24;
+    --color-medium-text: #e5bd73;
+
+    /* Low priority — muted sage green */
+    --color-low-soft: #293d35;
+    --color-low-text: #83b99a;
+
+
+    /* ========================================================
+       3. SECONDARY / SUCCESS COLORS
+       ========================================================
+       Green represents completed tasks, success and progress.
+    */
+
+    --color-secondary: #529e72;
+    --color-secondary-hover: #63ae82;
+    --color-secondary-soft: #529e721a;
+    --color-secondary-border: #315e43;
+    --color-secondary-contrast: #ffffff;
+
+
+    /* ========================================================
+       4. DANGER COLORS
+       ========================================================
+       Used for destructive actions, errors and warnings.
+    */
+
+    --color-danger: #e06c65;
+    --color-danger-hover: #ef8178;
+    --color-danger-soft: #e06c651a;
+    --color-danger-border: #633632;
     --color-danger-contrast: #ffffff;
 
-    /* ---- Surfaces -------------------------------------------------------- */
-    --color-background: #171717;
-    --color-sidebar: #131313;
-    --color-surface: #1f1f1f;
-    --color-surface-raised: #202020;
-    --color-surface-overlay: #262626;
-    --color-surface-input: #111111;
 
-    /* ---- Borders --------------------------------------------------------- */
-    --color-border: #2a2a2a;
-    --color-border-strong: #3a3a3a;
-    --color-border-focus: #ff7a00;
+    /* ========================================================
+       5. BACKGROUND & SURFACES
+       ========================================================
+       Slightly lighter charcoal palette.
+       Each surface has a subtle elevation difference.
+    */
 
-    /* ---- Content --------------------------------------------------------- */
-    --color-content: #f5f5f5;
-    --color-content-muted: #a3a3a3;
-    --color-content-subtle: #737373;
-    --color-content-inverse: #171717;
+    /* Main application background */
+    --color-background: #191919;
 
-    /* ---- Typography ------------------------------------------------------ */
-    --font-sans: "Inter", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", monospace;
+    /* Sidebar — slightly darker than main background */
+    --color-sidebar: #1e1e1e;
 
-    /* ---- Shape — restrained, 4–8px -------------------------------------- */
-    --radius-control: 6px;
-    --radius-card: 8px;
-    --radius-panel: 10px;
+    /* Standard cards and content containers */
+    --color-surface: #292929;
+
+    /* Elevated cards, dropdowns and hoverable panels */
+    --color-surface-raised: #2e2e2e;
+
+    /* Modals, popovers and floating overlays */
+    --color-surface-overlay: #363636;
+
+    /* Inputs and form fields */
+    --color-surface-input: #242424;
+
+
+    /* ========================================================
+       6. BORDERS
+       ========================================================
+       Low-contrast borders to avoid a boxed-in appearance.
+    */
+
+    --color-border: #383838;
+    --color-border-strong: #484848;
+
+    /* Keyboard focus and accessibility indicator */
+    --color-border-focus: #b0afab;
+
+
+    /* ========================================================
+       7. TYPOGRAPHY / CONTENT
+       ========================================================
+       Warm off-white instead of pure white.
+       Three levels of text hierarchy.
+    */
+
+    /* Primary headings and important content */
+    --color-content: #e6e5e3;
+
+    /* Secondary descriptions and supporting text */
+    --color-content-muted: #aaa9a5;
+
+    /* Timestamps, placeholders and subtle labels */
+    --color-content-subtle: #85847f;
+
+    /* Text on light-colored buttons */
+    --color-content-inverse: #191919;
+
+
+    /* ========================================================
+       8. TYPOGRAPHY
+       ========================================================
+       Inter / Geist for a clean productivity interface.
+    */
+
+    --font-sans: "Inter", "Geist", ui-sans-serif,
+        system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --font-mono: ui-monospace, "SFMono-Regular",
+        "Cascadia Code", monospace;
+
+
+    /* ========================================================
+       9. BORDER RADIUS
+       ========================================================
+       Restrained rounded corners inspired by Notion.
+    */
+
+    --radius-control: 5px;
+    --radius-card: 18px;
+    --radius-panel: 8px;
     --radius-pill: 9999px;
 }
 
+
+/* ============================================================
+   BASE STYLES
+   ============================================================ */
+
 @layer base {
+
+    /* Enable native dark styling for browser controls */
     html {
         color-scheme: dark;
     }
 
+    /* Default application typography and background */
     body {
         background-color: var(--color-background);
         color: var(--color-content);
@@ -84,35 +183,45 @@
         -webkit-font-smoothing: antialiased;
     }
 
+    /* Accessible keyboard focus indicator */
     :where(a, button, input, select, textarea, [tabindex]):focus-visible {
         outline: 2px solid var(--color-border-focus);
-        outline-offset: 1px;
+        outline-offset: 2px;
     }
 
+    /* Consistent placeholder styling */
     ::placeholder {
         color: var(--color-content-subtle);
         opacity: 1;
     }
 
+    /* Subtle scrollbar styling */
     * {
         scrollbar-width: thin;
         scrollbar-color: var(--color-border-strong) transparent;
     }
 
-    /* Native select/dropdown popups inherit the dark scheme. */
+    /* Native dropdown option styling */
     select option {
         background-color: var(--color-surface-overlay);
         color: var(--color-content);
     }
 
-    /* The date input's calendar glyph is black-on-dark by default. */
+    /* Improve visibility of native date picker icon */
     input[type="date"]::-webkit-calendar-picker-indicator {
-        filter: invert(0.6);
+        filter: invert(0.65);
         cursor: pointer;
     }
 }
 
+
+/* ============================================================
+   CUSTOM UTILITIES
+   ============================================================ */
+
 @layer utilities {
+
+    /* Small uppercase labels for section metadata */
     .label-xs {
         font-size: 11px;
         font-weight: 600;

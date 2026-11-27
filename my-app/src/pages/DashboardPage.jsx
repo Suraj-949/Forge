@@ -418,11 +418,10 @@ const DashboardPage = () => {
                                             type="button"
                                             onClick={() => setTodayTab(tab.id)}
                                             aria-pressed={active}
-                                            className={`rounded-control border px-2 py-1 text-[11px] font-semibold transition-colors duration-100 ${
-                                                active
+                                            className={`rounded-control border px-2 py-1 text-[11px] font-semibold transition-colors duration-100 ${active
                                                     ? 'border-primary bg-primary text-primary-contrast'
                                                     : 'border-border bg-surface-input text-content-subtle hover:border-border-strong hover:text-content-muted'
-                                            }`}
+                                                }`}
                                         >
                                             {tab.label}{' '}
                                             <span className="tabular-nums opacity-80">
@@ -478,13 +477,7 @@ const DashboardPage = () => {
                     </div>
 
                     <div className="space-y-3">
-                        <FocusTimer
-                            ref={timerRef}
-                            task={focusTask}
-                            tasks={focusTasks}
-                            onTaskChange={setFocusTaskId}
-                            onFocusLogged={() => setFocusPulse((n) => n + 1)}
-                        />
+
                         <WeeklyProductivityChart week={weekData} />
                         <ProductivityInsight
                             bestDay={bestDay?.day ?? null}
