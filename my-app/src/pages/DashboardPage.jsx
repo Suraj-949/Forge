@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStats, useStreak, useTasks, useTaskActions } from '../hooks/useTasks'
 import { useGoals } from '../hooks/useGoals'
@@ -6,17 +6,15 @@ import AppShell from '../components/layout/AppShell'
 import DashboardHeader from '../components/dashboard/DashboardHeader'
 import TodayProgress from '../components/dashboard/TodayProgress'
 import MetricCard from '../components/dashboard/MetricCard'
-import FocusTimer from '../components/dashboard/FocusTimer'
 import WeeklyProductivityChart from '../components/dashboard/WeeklyProductivityChart'
 import ProductivityInsight from '../components/dashboard/ProductivityInsight'
 import ActiveGoals from '../components/dashboard/ActiveGoals'
-import AddTaskModal from '../components/dashboard/AddTaskModal'
 import TodayTaskRow from '../components/dashboard/TodayTaskRow'
 import LoadingRow from '../components/ui/LoadingRow'
 import EmptyState from '../components/ui/EmptyState'
 import Notice from '../components/ui/Notice'
 import Button from '../components/ui/Button'
-import { addLocalDaysKey, daysBetween, formatDateKey } from '../utils/dates'
+import { addLocalDaysKey, formatDateKey } from '../utils/dates'
 import { focusMinutesFor, focusMinutesForDays } from '../utils/focusStore'
 import { formatEstimate } from '../utils/taskAdapter'
 import { CheckCircle2, Timer, Flame, Target } from 'lucide-react'
@@ -77,18 +75,11 @@ const DashboardPage = () => {
         refetch: refetchStreak,
     } = useStreak()
     const { goals, isLoading: goalsLoading } = useGoals({ status: 'active' })
-    const { update, create } = useTaskActions()
+    const { update } = useTaskActions()
 
     const [actionError, setActionError] = useState(null)
     const [taskSearch, setTaskSearch] = useState('')
     const [todayTab, setTodayTab] = useState('all')
-    const [addOpen, setAddOpen] = useState(false)
-    const [focusTaskId, setFocusTaskId] = useState(null)
-
-    // Bumped by the timer each time a focus interval lands, so the Focus Time metric
-    // re-reads the store without the metric owning any timer state.
-    const [focusPulse, setFocusPulse] = useState(0)
-    const timerRef = useRef(null)
 
     const tasks = useMemo(() => due.data?.tasks ?? [], [due.data])
     const completedTasks = useMemo(
@@ -131,15 +122,14 @@ const DashboardPage = () => {
 
     const todayFocusMinutes = useMemo(
         () => focusMinutesFor(todayKey),
-        // focusPulse: external store, re-read when the timer reports a new interval.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [todayKey, focusPulse]
+        [todayKey]
     )
 
     const weekFocusMinutes = useMemo(
         () => focusMinutesForDays(weekKeys),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [weekKeys, focusPulse]
+        [weekKeys]
     )
 
     const weekData = useMemo(() => {
@@ -175,30 +165,6 @@ const DashboardPage = () => {
         return total > 0 ? Math.round((done / total) * 100) : 0
     }, [goals])
 
-    const notifications = useMemo(
-        () =>
-            activeTasks
-                .map((task) => {
-                    const offset = task.deadline ? daysBetween(todayKey, task.deadline) : null
-
-                    if (offset === null || offset > 0) return null
-
-                    return {
-                        id: task.id,
-                        tone: offset < 0 ? 'danger' : 'primary',
-                        title: offset < 0 ? `Overdue: ${task.title}` : `Due today: ${task.title}`,
-                        body:
-                            offset < 0
-                                ? `${Math.abs(offset)} day${Math.abs(offset) === 1 ? '' : 's'} late`
-                                : 'Due before the day ends',
-                        to: `/tasks/${task.id}`,
-                    }
-                })
-                .filter(Boolean)
-                .slice(0, 8),
-        [activeTasks, todayKey]
-    )
-
     const visibleTasks = useMemo(() => {
         const query = taskSearch.trim().toLowerCase()
 
@@ -207,7 +173,10 @@ const DashboardPage = () => {
             // else they have already served their purpose in the progress bar.
             if (todayTab === 'finished') {
                 if (task.status !== 'completed') return false
-            } else if (task.status === 'completed') {
+            } else if (todayTab === 'all') {
+
+            }
+            else if (task.status === 'completed') {
                 return false
             }
 
@@ -233,16 +202,6 @@ const DashboardPage = () => {
             finished: windowCounts.completed,
         }),
         [activeTasks, windowCounts.completed]
-    )
-
-    const focusTasks = useMemo(
-        () => tasks.filter((task) => task.status !== 'completed'),
-        [tasks]
-    )
-
-    const focusTask = useMemo(
-        () => focusTasks.find((task) => task.id === focusTaskId) ?? null,
-        [focusTasks, focusTaskId]
     )
 
     /* ---- mutations ---- */
@@ -288,29 +247,6 @@ const DashboardPage = () => {
         [update, due, refreshAll]
     )
 
-    const handleCreate = useCallback(
-        async (body) => {
-            await create(body)
-            await refreshAll()
-        },
-        [create, refreshAll]
-    )
-
-    const handleQuickFocus = useCallback(() => {
-        const next =
-            focusTasks.find((task) => task.status === 'in-progress') ?? focusTasks[0]
-
-        if (!next) return
-
-        setFocusTaskId(next.id)
-        timerRef.current?.start()
-    }, [focusTasks])
-
-    const handleFocusedFromRow = useCallback((task) => {
-        setFocusTaskId(task.id)
-        timerRef.current?.start()
-    }, [])
-
     const loading = due.isLoading && !due.data
     const emptyWindow = !due.isLoading && windowCounts.total === 0
 
@@ -329,9 +265,6 @@ const DashboardPage = () => {
 
                 <DashboardHeader
                     search={{ value: taskSearch, onChange: setTaskSearch }}
-                    notifications={notifications}
-                    onQuickFocus={handleQuickFocus}
-                    onAddTask={() => setAddOpen(true)}
                 />
 
                 {/* Progress line bar */}
@@ -419,8 +352,8 @@ const DashboardPage = () => {
                                             onClick={() => setTodayTab(tab.id)}
                                             aria-pressed={active}
                                             className={`rounded-control border px-2 py-1 text-[11px] font-semibold transition-colors duration-100 ${active
-                                                    ? 'border-primary bg-primary text-primary-contrast'
-                                                    : 'border-border bg-surface-input text-content-subtle hover:border-border-strong hover:text-content-muted'
+                                                ? 'border-primary bg-primary text-primary-contrast'
+                                                : 'border-border bg-surface-input text-content-subtle hover:border-border-strong hover:text-content-muted'
                                                 }`}
                                         >
                                             {tab.label}{' '}
@@ -439,8 +372,6 @@ const DashboardPage = () => {
                                     <EmptyState
                                         title="Nothing due today"
                                         body="No task has a deadline on or before today. Capture the next one here or plan ahead on the tasks page."
-                                        actionLabel="Add your first task"
-                                        onAction={() => setAddOpen(true)}
                                     />
                                 </div>
                             ) : visibleTasks.length === 0 ? (
@@ -466,7 +397,6 @@ const DashboardPage = () => {
                                             key={task.id}
                                             task={task}
                                             onToggle={toggle}
-                                            onFocused={handleFocusedFromRow}
                                         />
                                     ))}
                                 </ul>
@@ -487,11 +417,6 @@ const DashboardPage = () => {
                 </div>
             </div>
 
-            <AddTaskModal
-                open={addOpen}
-                onClose={() => setAddOpen(false)}
-                onCreate={handleCreate}
-            />
         </AppShell>
     )
 }

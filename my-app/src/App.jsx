@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Register from './components/Register'
 import AuthProvider from './AuthProvider'
 import PrivateRoute from './PrivateRoute'
+import { ThemeProvider } from './ThemeProvider'
 
 import DashboardPage from './pages/DashboardPage'
 import TasksPage from './pages/TasksPage'
@@ -24,7 +25,8 @@ const guarded = (element) => <PrivateRoute>{element}</PrivateRoute>
 
 function App() {
     return (
-        <AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
             <Routes>
                 {/* The auth screen. Everything below is behind PrivateRoute. */}
                 <Route path="/" element={<Register />} />
@@ -59,7 +61,8 @@ function App() {
 
                 <Route path="*" element={<NotFound />} />
             </Routes>
-        </AuthProvider>
+          </AuthProvider>
+        </ThemeProvider>
     )
 }
 

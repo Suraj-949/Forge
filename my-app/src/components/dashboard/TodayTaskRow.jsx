@@ -42,17 +42,15 @@ const TodayTaskRow = ({ task, onToggle, onFocused }) => {
 
             <span
                 aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    STATUS_DOT[task.status] ?? STATUS_DOT.pending
-                }`}
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[task.status] ?? STATUS_DOT.pending
+                    }`}
             />
 
             <div className="min-w-0 flex-1">
                 <Link
                     to={`/tasks/${task.id}`}
-                    className={`block truncate text-xs font-medium transition hover:underline ${
-                        completed ? 'text-content-subtle line-through' : 'text-content'
-                    }`}
+                    className={`block truncate text-xs font-medium transition hover:underline ${completed ? 'text-content-subtle line-through' : 'text-content'
+                        }`}
                 >
                     {task.title}
                 </Link>
@@ -74,16 +72,6 @@ const TodayTaskRow = ({ task, onToggle, onFocused }) => {
                 {due.label}
             </span>
 
-            {!completed && (
-                <button
-                    type="button"
-                    onClick={() => onFocused(task)}
-                    className="hidden shrink-0 items-center gap-1 rounded-control border border-primary-border bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary transition hover:bg-primary hover:text-primary-contrast group-hover:inline-flex sm:inline-flex"
-                >
-                    <Play className="h-2.5 w-2.5" strokeWidth={2.4} />
-                    Start Focus
-                </button>
-            )}
         </li>
     )
 }

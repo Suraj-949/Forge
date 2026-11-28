@@ -69,10 +69,7 @@ const CircularFocusTimer = ({ mode, seconds, elapsed, progress, isRunning, finis
                 <p
                     role="timer"
                     aria-live="off"
-                    className={`mt-1 text-[44px] leading-none font-normal tabular-nums tracking-tight sm:text-[52px] ${
-                        finished ? 'text-secondary' : isRunning ? 'text-primary' : 'text-content'
-                    }`}
-                    style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                    className={`mt-1 text-[44px] leading-none font-semibold tabular-nums tracking-tight sm:text-[52px] ${finished ? 'text-secondary' : isRunning ? 'text-primary' : 'text-content'}`}
                 >
                     {formatClock(seconds)}
                 </p>
@@ -109,9 +106,8 @@ const CircularFocusTimer = ({ mode, seconds, elapsed, progress, isRunning, finis
                 <span
                     key={index}
                     aria-hidden="true"
-                    className={`h-1.5 w-1.5 rounded-full ${
-                        index < Math.min(sessionCount, 4) ? 'bg-secondary' : 'bg-surface-overlay'
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full ${index < Math.min(sessionCount, 4) ? 'bg-secondary' : 'bg-surface-overlay'
+                        }`}
                 />
             ))}
             <span className="ml-2 text-[10px] text-content-subtle">

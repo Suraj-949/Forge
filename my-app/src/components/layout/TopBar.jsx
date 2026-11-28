@@ -1,6 +1,11 @@
 import Button from '../ui/Button'
 import { Bell, CalendarDays, Menu, Plus } from 'lucide-react'
 import { formatToday } from '../../utils/dates'
+import ThemeToggle from '../ui/ThemeToggle'
+
+import NotificationPanel from '../dashboard/NotificationPanel'
+
+
 
 /*
  * The header reads the current date rather than a fixed reference one.
@@ -9,7 +14,8 @@ import { formatToday } from '../../utils/dates'
  * "today" long after it stopped being true, which made every relative label on screen —
  * Overdue, Due Today, Tomorrow — look wrong next to a header claiming a different day.
  */
-const TopBar = ({ title, subtitle, onOpenCreate, onOpenNav, onCreateLabel = 'New Task' }) => {
+const TopBar = ({ notifications, title, subtitle, onOpenCreate, onOpenNav, onCreateLabel = 'New Task' }) => {
+
     return (
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface px-3">
             <button
@@ -37,13 +43,17 @@ const TopBar = ({ title, subtitle, onOpenCreate, onOpenNav, onCreateLabel = 'New
                     {formatToday(new Date())}
                 </span>
 
-                <button
+                <ThemeToggle />
+
+                {/* <button
                     type="button"
                     aria-label="Notifications"
                     className="relative rounded-control p-1.5 text-content-muted transition hover:bg-surface-overlay hover:text-content"
                 >
                     <Bell className="h-4 w-4" strokeWidth={1.8} />
-                </button>
+                </button> */}
+
+                <NotificationPanel items={notifications} />
 
                 {onOpenCreate && (
                     <Button variant="primary" size="sm" onClick={onOpenCreate}>

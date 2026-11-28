@@ -1,7 +1,5 @@
-import Button from '../ui/Button'
 import Input from '../ui/Input'
-import NotificationPanel from './NotificationPanel'
-import { Plus, Search, Timer } from 'lucide-react'
+import { Search } from 'lucide-react'
 
 const greeting = () => {
     const hour = new Date().getHours()
@@ -20,7 +18,7 @@ const greeting = () => {
  * dashboard's own command row. The search field filters the task list on this page,
  * the bell reports overdue and due-today work, and Quick Focus arms the timer below.
  */
-const DashboardHeader = ({ search, notifications }) => {
+const DashboardHeader = ({ search }) => {
     return (
         <header className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
@@ -48,9 +46,6 @@ const DashboardHeader = ({ search, notifications }) => {
                         className="w-44 pl-8 lg:w-56"
                     />
                 </div>
-
-                <NotificationPanel items={notifications} />
-
 
             </div>
         </header>
