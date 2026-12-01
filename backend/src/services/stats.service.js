@@ -1,17 +1,14 @@
-const mongoose = require('mongoose');
-const Task = require('../models/task.model');
+const { prisma } = require('../db/db');
 const { TASK_STATUSES } = require('../constants');
-const { SERVER_TIMEZONE } = require('../utils/dates');
+const { toLocalDayKey } = require('../utils/dates');
 
 /*
  * Dashboard aggregates.
  *
  * Two invariants shape every function here (DOMAIN.md §4):
  *
- *  - I-7 — an empty dataset yields 0, never NaN, Infinity or null. A pipeline over an
- *    empty collection returns *no documents*, so the naive `docs[0].count` yields
- *    undefined and every rate built on it yields NaN. Each function therefore starts from
- *    a zeroed result object and fills it in.
+ *  - I-7 — an empty dataset yields 0, never NaN, Infinity or null. Each function starts
+ *    from a zeroed result object and fills it in.
  *
  *  - I-10 — statistics are always recomputable from source records. Nothing here reads a
  *    stored counter; every number is derived from the tasks themselves.
@@ -29,22 +26,6 @@ const emptyCounts = () =>
 const roundRate = (completed, total) => (total > 0 ? Math.round((completed / total) * 100) : 0);
 
 /*
- * Window filter. `from` / `to` bound the deadline, so "this month" means "due this month",
- * which is what the planning view asks. Left unset, the aggregate covers everything, which
- * is the lifetime figure the Phase 1 dashboard used to show unlabelled.
- */
-const windowMatch = ({ from, to } = {}) => {
-    if (!from && !to) return {};
-
-    const deadline = {};
-
-    if (from) deadline.$gte = from;
-    if (to) deadline.$lte = to;
-
-    return { deadline };
-};
-
-/*
  * Aggregates for one user, optionally narrowed by a deadline window and by hierarchy.
  *
  * `filter` carries extra match clauses (a project or a goal) so a project page's counts
@@ -52,33 +33,28 @@ const windowMatch = ({ from, to } = {}) => {
  * implementation that can disagree with it.
  */
 const statsFor = async (userId, { from, to, filter } = {}) => {
-    const match = {
-        userId: new mongoose.Types.ObjectId(String(userId)),
-        ...windowMatch({ from, to }),
+    const where = {
+        userId: String(userId),
+        ...(from || to ? { deadline: { ...(from && { gte: from }), ...(to && { lte: to }) } } : {}),
         ...(filter ?? {}),
     };
 
     const [grouped, overdue] = await Promise.all([
-        Task.aggregate([
-            { $match: match },
-            { $group: { _id: '$status', count: { $sum: 1 } } },
-        ]),
+        prisma.task.groupBy({ by: ['status'], where, _count: { _all: true } }),
         // Overdue is derived, never stored (DOMAIN §2): a deadline before today that is not
         // completed.
-        Task.countDocuments({
-            ...match,
-            status: { $ne: 'completed' },
-            deadline: { $lt: new Date() },
+        prisma.task.count({
+            where: { ...where, status: { not: 'completed' }, deadline: { ...(where.deadline ?? {}), lt: new Date() } },
         }),
     ]);
 
     const counts = emptyCounts();
 
     for (const row of grouped) {
-        if (!COUNTED_STATUSES.includes(row._id)) continue;
+        if (!COUNTED_STATUSES.includes(row.status)) continue;
 
-        counts[row._id] = row.count;
-        counts.total += row.count;
+        counts[row.status] = row._count._all;
+        counts.total += row._count._all;
     }
 
     counts.overdue = overdue;
@@ -96,33 +72,22 @@ const getStats = (userId, window) => statsFor(userId, window);
  * can never disagree about which day a completion belongs to.
  */
 const getCompletionSeries = async (userId, { from, to } = {}) => {
-    const match = {
-        userId: new mongoose.Types.ObjectId(String(userId)),
-        completedAt: { $ne: null },
+    const where = {
+        userId: String(userId),
+        completedAt: { not: null },
     };
 
     if (from || to) {
-        match.completedAt = { ...match.completedAt, ...(from && { $gte: from }), ...(to && { $lte: to }) };
+        where.completedAt = { ...where.completedAt, ...(from && { gte: from }), ...(to && { lte: to }) };
     }
 
-    const docs = await Task.aggregate([
-        { $match: match },
-        {
-            $group: {
-                _id: {
-                    $dateToString: {
-                        format: '%Y-%m-%d',
-                        date: '$completedAt',
-                        timezone: SERVER_TIMEZONE,
-                    },
-                },
-                count: { $sum: 1 },
-            },
-        },
-        { $sort: { _id: 1 } },
-    ]);
-
-    return docs.map((doc) => ({ date: doc._id, count: doc.count }));
+    const rows = await prisma.task.findMany({ where, select: { completedAt: true } });
+    const counts = new Map();
+    for (const { completedAt } of rows) {
+        const day = toLocalDayKey(completedAt);
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return [...counts].sort(([left], [right]) => left.localeCompare(right)).map(([date, count]) => ({ date, count }));
 };
 
 module.exports = { getStats, getCompletionSeries, roundRate };

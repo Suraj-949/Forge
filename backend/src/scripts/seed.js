@@ -13,13 +13,11 @@
 
 require('dotenv').config();
 
-const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const { connectDB, disconnectDB } = require('../db/db');
 const { logger } = require('../utils/logger');
 
-const User = require('../models/user.model');
-const Task = require('../models/task.model');
+const { prisma } = require('../db/db');
 const { parseCalendarDate, validateTaskPayload } = require('../utils/taskValidation');
 
 const SEED_USERNAME = process.env.SEED_USERNAME || 'demo';
@@ -151,11 +149,11 @@ async function seed() {
     const password = await bcrypt.hash(SEED_PASSWORD, 12);
 
     // upsert so re-running refreshes the demo user instead of hitting the unique index
-    const user = await User.findOneAndUpdate(
-        { username: SEED_USERNAME },
-        { $set: { email: SEED_EMAIL, password } },
-        { upsert: true, returnDocument: 'after', runValidators: true }
-    ).select('+password');
+    const user = await prisma.user.upsert({
+        where: { username: SEED_USERNAME },
+        update: { email: SEED_EMAIL, password },
+        create: { username: SEED_USERNAME, email: SEED_EMAIL, password },
+    });
 
     logger.info('Demo user ready', { username: user.username });
 
@@ -163,7 +161,7 @@ async function seed() {
      * Tasks are replaced wholesale rather than merged, so editing the list above and
      * re-running produces exactly the list above — no stale rows accumulating.
      */
-    await Task.deleteMany({ userId: user._id });
+    await prisma.task.deleteMany({ where: { userId: user.id } });
 
     /*
      * Seed rows go through the same validator the API uses, so a task written here is one the
@@ -188,10 +186,10 @@ async function seed() {
             throw new Error(`Seed task "${task.title}" is invalid: ${errors.join('; ')}`);
         }
 
-        return { ...value, userId: user._id };
+        return { ...value, userId: user.id };
     });
 
-    await Task.insertMany(docs);
+    await prisma.task.createMany({ data: docs });
 
     const byStatus = docs.reduce((acc, task) => {
         acc[task.status] = (acc[task.status] || 0) + 1;

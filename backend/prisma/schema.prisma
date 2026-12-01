@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  username String @unique
+  email String @unique
+  password String
+  tasks Task[]
+  goals Goal[]
+  projects Project[]
+  habits Habit[]
+  completions HabitCompletion[]
+}
+
+model Task {
+  id String @id @default(uuid()) @db.Uuid
+  dateCreated DateTime @default(now())
+  title String
+  description String?
+  status String @default("pending")
+  completedAt DateTime?
+  deadline DateTime
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category String @default("personal")
+  priority String @default("medium")
+  projectId String? @db.Uuid
+  goalId String? @db.Uuid
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  recurrence Json?
+  estimateMinutes Int?
+  actualMinutes Int?
+  tags String[] @default([])
+  notes String?
+  subtasks Json?
+  @@index([userId, dateCreated])
+  @@index([userId, category])
+  @@index([userId, projectId])
+  @@index([userId, goalId])
+  @@index([userId, completedAt])
+}
+
+model Goal {
+  id String @id @default(uuid()) @db.Uuid
+  title String
+  description String?
+  targetDate DateTime?
+  status String @default("active")
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones Milestone[]
+  projects Project[]
+  tasks Task[]
+  @@index([userId, status])
+}
+
+model Milestone {
+  id String @id @default(uuid()) @db.Uuid
+  goalId String @db.Uuid
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title String
+  dueDate DateTime?
+  completedAt DateTime?
+  @@index([goalId, dueDate])
+}
+
+model Project {
+  id String @id @default(uuid()) @db.Uuid
+  title String
+  description String?
+  color String?
+  archivedAt DateTime?
+  goalId String? @db.Uuid
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+  @@index([userId, archivedAt])
+  @@index([userId, goalId])
+}
+
+model Habit {
+  id String @id @default(uuid()) @db.Uuid
+  title String
+  cadence String @default("daily")
+  targetPerPeriod Int @default(1)
+  archivedAt DateTime?
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions HabitCompletion[]
+  @@index([userId, archivedAt])
+}
+
+model HabitCompletion {
+  id String @id @default(uuid()) @db.Uuid
+  habitId String @db.Uuid
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date DateTime
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([habitId, date])
+  @@index([userId, date])
+}

@@ -52,7 +52,7 @@ browser can produce, while breaking curl, mobile clients, and proxies that strip
 | R-TASK-5 | `category` defaults to `personal`. Free text, not an enum: the form offers the presets (`personal`, `learning`, `office-work`, `side hustle`) plus a **Custom** option that stores the user's own label. Bounded to 40 characters; empty and `null` are rejected |
 | R-TASK-6 | `userId` is taken from the token, never from the request body |
 | R-TASK-7 | An omitted optional field is left unchanged on update; an empty string is **rejected**, not treated as absent |
-| R-TASK-8 | Enum validation runs on both `save()` and `findOneAndUpdate` (`runValidators: true`) |
+| R-TASK-8 | Task writes pass through request validation before Prisma writes to PostgreSQL |
 | R-TASK-9 | A task belonging to another user returns `404`, not `403` |
 | R-TASK-10 | Deletion is permanent. There is no soft delete in v1 |
 | R-TASK-11 | An unknown field is rejected rather than silently dropped, so a typo cannot look like a successful write |
@@ -60,7 +60,7 @@ browser can produce, while breaking curl, mobile clients, and proxies that strip
 | R-TASK-13 | `estimateMinutes` is stored as whole minutes in `0…1440`, never as a formatted `"1h 30m"` string. A stringified duration cannot be sorted, summed or aggregated, so the dashboard's time-total footer would have to be rebuilt client-side. Fractions and blanks are rejected; `null` clears the field |
 | R-TASK-14 | `tags` are free-text keywords backing dashboard search: trimmed, lowercased, de-duplicated, blanks dropped, at most 20 of 50 characters. Normalising on write means search matching never depends on how the user capitalised a word |
 | R-TASK-15 | `subtasks` are a checklist of `{ title, completed }`, capped at 50, and are **distinct from `tags`**. The UI previously fed checklist items into `tags`, conflating the two. A bare string is accepted as `{ title, completed: false }` because the dashboard panel still holds plain strings |
-| R-TASK-16 | An explicitly `null`ed optional field is **cleared**, via `$unset`. Mongoose strips `undefined` out of `$set`, so passing a cleared field through `$set` silently ignored the request and returned the unchanged document |
+| R-TASK-16 | An explicitly `null`ed optional field is **cleared**, via `$unset`. Prisma updates persist cleared optional fields as SQL NULL |
 
 ---
 
@@ -177,15 +177,15 @@ What 2.1 put in the database, and the reasoning behind the shapes that are not o
 Before this the same four task enums were written out in the schema *and* the validator.
 That duplication is why `runValidators` felt unreliable: the two copies could disagree, and
 nothing failed until a document reached the database. Both now import the module, and
-`tests/phase2Models.test.js` asserts the schema's enums are literally the shared arrays,
+`Prisma schema` asserts the schema's enums are literally the shared arrays,
 so a hand-written copy reintroduced anywhere fails the suite.
 
 ### Task additions
 
 | Field | Shape | Why |
 |---|---|---|
-| `projectId` | ObjectId → Project, optional | No meaningful default; guessing one would file a task under the wrong project |
-| `goalId` | ObjectId → Goal, optional | Denormalised — a Project already knows its Goal, but "everything under this goal" should stay one indexed query instead of a two-hop lookup |
+| `projectId` | UUID → Project, optional | No meaningful default; guessing one would file a task under the wrong project |
+| `goalId` | UUID → Goal, optional | Denormalised — a Project already knows its Goal, but "everything under this goal" should stay one indexed query instead of a two-hop lookup |
 | `recurrence` | Subdocument, absent when not repeating | No `never` sentinel, so "is this recurring" is a presence check and cannot be contradicted |
 | `actualMinutes` | Integer `0…43200` | Logged time accumulates across sessions, so it is not capped at the estimate's 1440 |
 | `notes` | String ≤ 2000 | Working notes, kept separate from `description` (the brief) |
@@ -198,7 +198,7 @@ would be asserting something false.
 ### Derive, never store
 
 **R-GOAL-1 has no counterpart field anywhere.** A Goal has no `progress`, no `completedCount`
-and no `totalCount`; `tests/phase2Models.test.js` asserts the path does not exist. Progress
+and no `totalCount`; `Prisma schema` asserts the path does not exist. Progress
 is `completedMilestones ÷ totalMilestones`, computed on read. A stored number is a second
 source of truth free to disagree with the milestones it was derived from, and nothing in
 the schema would stop it.
@@ -213,7 +213,7 @@ double-tap stores two rows, the streak counts both, and the number is quietly in
 
 `userId` is required on Goal, Project and HabitCompletion, and Milestone has none — it
 reaches its owner through `goalId`. Tenancy lives in exactly one place per document, and
-`tests/phase2Models.test.js` asserts the absence rather than leaving it to review.
+`Prisma schema` asserts the absence rather than leaving it to review.
 
 HabitCompletion's `userId` is the one deliberate denormalisation: a streak query reads every
 completion for a user across a date range, and the alternative is a join on every read. The

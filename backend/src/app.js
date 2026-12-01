@@ -94,7 +94,7 @@ app.use((req, res, next) => {
 app.use((err, req, res, next) => {
     // Duplicate key from a race that slipped past the pre-check. Kept at 400 to match the
     // register handler, which answers the same condition the same way.
-    if (err.code === 11000) {
+    if (err.code === 11000 || err.code === 'P2002') {
         return errorResponse(res, {
             statusCode: 400,
             code: 'DUPLICATE_KEY',
@@ -111,7 +111,7 @@ app.use((err, req, res, next) => {
         });
     }
 
-    // Malformed ObjectId in a path param.
+    // Malformed UUID in a path param.
     if (err.name === 'CastError') {
         return errorResponse(res, {
             statusCode: 400,
@@ -138,7 +138,7 @@ app.use((err, req, res, next) => {
     /*
      * Every error leaves through errorResponse, so the body is always
      * `{ ok, message, code, details? }`. Only an ApiError carries a trustworthy string
-     * code; a raw Mongo or driver error has a numeric `code`, which would collide with
+     * code; a raw Postgres or driver error has a numeric `code`, which would collide with
      * the API's own and is therefore ignored.
      */
     return errorResponse(res, {

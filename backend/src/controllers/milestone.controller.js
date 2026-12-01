@@ -1,8 +1,11 @@
-const Milestone = require('../models/milestone.model');
+const { prisma } = require('../db/db');
+const { toApiEntity, prismaUpdateData } = require('../utils/apiEntity');
 const { asyncHandler, badRequest, notFound } = require('../utils/http');
 const { ok, created } = require('../utils/response');
 const { validateMilestonePayload, isValidEntityId } = require('../utils/entityValidation');
 const { assertOwnedGoal, assertOwnedMilestone } = require('../services/ownership.service');
+
+
 
 /*
  * Milestones have no `userId` of their own; tenancy is resolved through the goal. Every
@@ -10,6 +13,8 @@ const { assertOwnedGoal, assertOwnedMilestone } = require('../services/ownership
  * it, or to resolve the goal a given milestone belongs to before authorising anything.
  */
 
+
+// create mileStone controller
 const createMilestone = asyncHandler(async (req, res) => {
     const { value, errors } = validateMilestonePayload(req.body);
 
@@ -20,11 +25,14 @@ const createMilestone = asyncHandler(async (req, res) => {
     // caller cannot see.
     await assertOwnedGoal(value.goalId, req.user);
 
-    const milestone = await Milestone.create(value);
+    const milestone = await prisma.milestone.create({ data: value });
 
-    created(res, { message: 'Milestone created successfully', milestone });
+    created(res, { message: 'Milestone created successfully', milestone: toApiEntity(milestone) });
 });
 
+
+
+// get mileStones controller
 const getMilestones = asyncHandler(async (req, res) => {
     const { goalId } = req.query;
 
@@ -36,13 +44,21 @@ const getMilestones = asyncHandler(async (req, res) => {
 
     // Due date first so overdue milestones lead the list, then completion so finished ones
     // sink below everything still open regardless of their date.
-    const milestones = await Milestone.find({ goalId })
-        .sort({ completedAt: 1, dueDate: 1, _id: -1 })
-        .lean();
+    const milestones = await prisma.milestone.findMany({
+        where: { goalId },
+        orderBy: [
+            { completedAt: { sort: 'asc', nulls: 'first' } },
+            { dueDate: { sort: 'asc', nulls: 'first' } },
+            { id: 'desc' },
+        ],
+    });
 
-    ok(res, 200, { message: 'Milestones fetched successfully', milestones });
+    ok(res, 200, { message: 'Milestones fetched successfully', milestones: toApiEntity(milestones) });
 });
 
+
+
+// update mileStone controller
 const updateMilestone = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -64,14 +80,13 @@ const updateMilestone = asyncHandler(async (req, res) => {
 
     delete value.goalId;
 
-    const milestone = await Milestone.findOneAndUpdate(
-        { _id: id },
-        { $set: value },
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const milestone = await prisma.milestone.update({ where: { id }, data: prismaUpdateData(value) });
 
-    ok(res, 200, { message: 'Milestone updated successfully', milestone });
+    ok(res, 200, { message: 'Milestone updated successfully', milestone: toApiEntity(milestone) });
 });
+
+
+
 
 /*
  * Ticking a milestone sets `completedAt` to now; un-ticking clears it.
@@ -88,15 +103,11 @@ const setMilestoneCompleted = asyncHandler(async (req, res) => {
 
     const completed = req.body?.completed !== false;
 
-    const milestone = await Milestone.findOneAndUpdate(
-        { _id: id },
-        { $set: { completedAt: completed ? new Date() : null } },
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const milestone = await prisma.milestone.update({ where: { id }, data: { completedAt: completed ? new Date() : null } });
 
     if (!milestone) throw notFound('Milestone not found');
 
-    ok(res, 200, { message: completed ? 'Milestone completed' : 'Milestone reopened', milestone });
+    ok(res, 200, { message: completed ? 'Milestone completed' : 'Milestone reopened', milestone: toApiEntity(milestone) });
 });
 
 const deleteMilestone = asyncHandler(async (req, res) => {
@@ -106,7 +117,7 @@ const deleteMilestone = asyncHandler(async (req, res) => {
 
     await assertOwnedMilestone(id, req.user);
 
-    await Milestone.deleteOne({ _id: id });
+    await prisma.milestone.delete({ where: { id } });
 
     ok(res, 200, { message: 'Milestone deleted successfully' });
 });

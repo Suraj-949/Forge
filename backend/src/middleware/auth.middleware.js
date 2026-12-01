@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const { verifyAccessToken } = require('../utils/tokens');
 const { ApiError } = require('../utils/http');
 

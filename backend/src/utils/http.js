@@ -44,32 +44,6 @@ const conflict = (message, details, code) => new ApiError(409, message, details,
 const asyncHandler = (handler) => (req, res, next) =>
     Promise.resolve(handler(req, res, next)).catch(next);
 
-/*
- * Splits a validated value bag into Mongo's `$set` and `$unset`.
- *
- * A field the client explicitly nulled arrives as `undefined`, meaning "clear this".
- * Mongoose strips undefined keys out of `$set`, so passing the bag straight through
- * silently ignored every clear — "remove the description" had never actually worked.
- * Those keys have to be moved to `$unset` for the request to mean what it says.
- *
- * Used by every update handler so the split cannot be forgotten on a new controller.
- */
-const buildUpdate = (value) => {
-    const set = Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
-    const unset = Object.fromEntries(
-        Object.keys(value)
-            .filter((key) => value[key] === undefined)
-            .map((key) => [key, 1])
-    );
-
-    const update = {};
-
-    if (Object.keys(set).length > 0) update.$set = set;
-    if (Object.keys(unset).length > 0) update.$unset = unset;
-
-    return update;
-};
-
 module.exports = {
     ApiError,
     STATUS_CODES,
@@ -79,5 +53,4 @@ module.exports = {
     forbidden,
     notFound,
     conflict,
-    buildUpdate,
 };

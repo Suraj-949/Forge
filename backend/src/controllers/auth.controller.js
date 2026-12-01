@@ -1,4 +1,4 @@
-﻿const userModel = require('../models/user.model');
+const { prisma } = require('../db/db');
 const bcrypt = require('bcrypt');
 const {
     signAccessToken,
@@ -43,8 +43,8 @@ function validateRegistrationFields({ username, email, password }) {
 }
 
 function issueSession(res, user, statusCode, message) {
-    const accessToken = signAccessToken(user._id);
-    const refreshToken = signRefreshToken(user._id);
+    const accessToken = signAccessToken(user.id);
+    const refreshToken = signRefreshToken(user.id);
 
     setRefreshCookie(res, refreshToken);
 
@@ -80,8 +80,8 @@ async function register(req, res) {
         const normalisedUsername = username.trim();
         const normalisedEmail = email.trim().toLowerCase();
 
-        const existingUser = await userModel.findOne({
-            $or: [{ username: normalisedUsername }, { email: normalisedEmail }],
+        const existingUser = await prisma.user.findFirst({
+            where: { OR: [{ username: normalisedUsername }, { email: normalisedEmail }] },
         });
 
         if (existingUser) {
@@ -95,18 +95,18 @@ async function register(req, res) {
         }
 
         const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
-        const user = new userModel({
-            username: normalisedUsername,
-            email: normalisedEmail,
-            password: hashedPassword,
+        const user = await prisma.user.create({
+            data: {
+                username: normalisedUsername,
+                email: normalisedEmail,
+                password: hashedPassword,
+            },
         });
-
-        await user.save();
 
         return issueSession(res, user, 201, 'User registered successfully');
     } catch (err) {
         // A concurrent request can still win the race and trip the unique index.
-        if (err.code === 11000) {
+        if (err.code === 'P2002' || err.code === 11000) {
             return errorResponse(res, {
                 statusCode: 400,
                 code: 'DUPLICATE_KEY',
@@ -147,11 +147,9 @@ async function login(req, res) {
 
         // The password field is select:false on the schema, so the hash has to be
         // requested explicitly for the bcrypt comparison to be possible.
-        const user = await userModel
-            .findOne({
-                $or: [{ username: identifier }, { email: identifier.toLowerCase() }],
-            })
-            .select('+password');
+        const user = await prisma.user.findFirst({
+            where: { OR: [{ username: identifier }, { email: identifier.toLowerCase() }] },
+        });
 
         if (!user) {
             return errorResponse(res, {
@@ -195,7 +193,7 @@ async function refreshToken(req, res) {
 
     try {
         const decoded = verifyRefreshToken(existingToken);
-        const user = await userModel.findById(decoded.id);
+        const user = await prisma.user.findUnique({ where: { id: decoded.id } });
 
         if (!user) {
             clearRefreshCookie(res);
@@ -208,7 +206,7 @@ async function refreshToken(req, res) {
 
         return ok(res, 200, {
             message: 'Access token refreshed successfully',
-            accessToken: signAccessToken(user._id),
+            accessToken: signAccessToken(user.id),
         });
     } catch (err) {
         clearRefreshCookie(res);

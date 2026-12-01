@@ -1,6 +1,6 @@
-const Project = require('../models/project.model');
-const Task = require('../models/task.model');
-const { asyncHandler, badRequest, buildUpdate } = require('../utils/http');
+const { prisma } = require('../db/db');
+const { toApiEntity, prismaUpdateData } = require('../utils/apiEntity');
+const { asyncHandler, badRequest } = require('../utils/http');
 const { ok, created } = require('../utils/response');
 const { validateProjectPayload, isValidEntityId } = require('../utils/entityValidation');
 const { assertOwnedProject, assertOwnedGoal } = require('../services/ownership.service');
@@ -23,20 +23,20 @@ const openTaskCounts = async (projectIds) => {
 
     if (projectIds.length === 0) return result;
 
-    const rows = await Task.aggregate([
-        {
-            $match: {
-                projectId: { $in: projectIds },
-                status: { $ne: 'completed' },
-            },
-        },
-        { $group: { _id: '$projectId', count: { $sum: 1 } } },
-    ]);
-
-    for (const row of rows) result.set(String(row._id), row.count);
+    const rows = await prisma.task.groupBy({
+        by: ['projectId'],
+        where: { projectId: { in: projectIds }, status: { not: 'completed' } },
+        _count: { _all: true },
+    });
+    for (const row of rows) result.set(String(row.projectId), row._count._all);
 
     return result;
 };
+
+
+
+
+
 
 const createProject = asyncHandler(async (req, res) => {
     const { value, errors } = validateProjectPayload(req.body);
@@ -47,38 +47,52 @@ const createProject = asyncHandler(async (req, res) => {
     // project cannot be filed under someone else's goal.
     if (value.goalId) await assertOwnedGoal(value.goalId, req.user);
 
-    const project = await Project.create({ ...value, userId: req.user });
+    const project = await prisma.project.create({ data: { ...value, userId: req.user } });
 
-    created(res, { message: 'Project created successfully', project: { ...project.toObject(), openTaskCount: 0 } });
+    created(res, { message: 'Project created successfully', project: toApiEntity({ ...project, openTaskCount: 0 }) });
 });
 
-const getProjects = asyncHandler(async (req, res) => {
-    const filter = { userId: req.user };
 
-    if (req.query.goalId) filter.goalId = req.query.goalId;
+
+
+
+
+const getProjects = asyncHandler(async (req, res) => {
+    const where = { userId: req.user };
+
+    if (req.query.goalId) {
+        if (!isValidEntityId(req.query.goalId)) throw badRequest('Invalid goal id');
+        where.goalId = req.query.goalId;
+    }
 
     /*
-     * Archived projects are excluded by default. `archivedAt: null` matches both documents
-     * where the field is null and documents where it is absent, which is the whole reason
-     * the model's index is not sparse — see project.model.js.
+     * Archived projects are excluded by default. PostgreSQL stores the optional timestamp
+     * as NULL for projects that have not been archived.
      */
     const archived = req.query.archived === 'true';
 
-    if (archived) filter.archivedAt = { $ne: null };
-    else filter.archivedAt = null;
+    if (archived) where.archivedAt = { not: null };
+    else where.archivedAt = null;
 
-    const projects = await Project.find(filter).sort({ _id: -1 }).lean();
+    const projects = await prisma.project.findMany({ where, orderBy: { id: 'desc' } });
 
-    const counts = await openTaskCounts(projects.map((project) => project._id));
+    const counts = await openTaskCounts(projects.map((project) => project.id));
 
     ok(res, 200, {
         message: 'Projects fetched successfully',
-        projects: projects.map((project) => ({
+        projects: toApiEntity(projects.map((project) => ({
             ...project,
-            openTaskCount: counts.get(String(project._id)) ?? 0,
-        })),
+            openTaskCount: counts.get(String(project.id)) ?? 0,
+        }))),
     });
 });
+
+
+
+
+
+
+
 
 const updateProject = asyncHandler(async (req, res) => {
     const { id } = req.params;
@@ -96,14 +110,18 @@ const updateProject = asyncHandler(async (req, res) => {
     // probe for the existence of a goal they do not own.
     if (value.goalId) await assertOwnedGoal(value.goalId, req.user);
 
-    const project = await Project.findOneAndUpdate(
-        { _id: id, userId: req.user },
-        buildUpdate(value),
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const update = await prisma.project.updateMany({ where: { id, userId: req.user }, data: prismaUpdateData(value) });
+    if (!update.count) throw badRequest('Project not found');
+    const project = await prisma.project.findUnique({ where: { id } });
 
-    ok(res, 200, { message: 'Project updated successfully', project });
+    ok(res, 200, { message: 'Project updated successfully', project: toApiEntity(project) });
 });
+
+
+
+
+
+
 
 /*
  * Archive rather than delete, so the history of the tasks that belonged to it survives.
@@ -117,14 +135,16 @@ const archiveProject = asyncHandler(async (req, res) => {
 
     await assertOwnedProject(id, req.user);
 
-    const project = await Project.findOneAndUpdate(
-        { _id: id, userId: req.user },
-        { $set: { archivedAt: new Date() } },
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const project = await prisma.project.update({ where: { id }, data: { archivedAt: new Date() } });
 
-    ok(res, 200, { message: 'Project archived successfully', project });
+    ok(res, 200, { message: 'Project archived successfully', project: toApiEntity(project) });
 });
+
+
+
+
+
+
 
 const unarchiveProject = asyncHandler(async (req, res) => {
     const { id } = req.params;
@@ -133,14 +153,14 @@ const unarchiveProject = asyncHandler(async (req, res) => {
 
     await assertOwnedProject(id, req.user);
 
-    const project = await Project.findOneAndUpdate(
-        { _id: id, userId: req.user },
-        { $unset: { archivedAt: 1 } },
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const project = await prisma.project.update({ where: { id }, data: { archivedAt: null } });
 
-    ok(res, 200, { message: 'Project restored successfully', project });
+    ok(res, 200, { message: 'Project restored successfully', project: toApiEntity(project) });
 });
+
+
+
+
 
 /*
  * A project is archived, not hard-deleted, but the route exists so the UI has one

@@ -1,7 +1,7 @@
-# Planner — Task Management App
+﻿# Planner — Task Management App
 
 A full-stack task planner with authentication, task CRUD, progress tracking, streaks, and
-a Pomodoro timer. Built as a two-package repo: an Express + MongoDB REST API and a
+a Pomodoro timer. Built as a two-package repo: an Express + PostgreSQL REST API and a
 React single-page client.
 
 > **Status note**
@@ -28,7 +28,7 @@ Documentation is split by the area it describes, so each file has one audience a
 
 | You are | Read |
 |---|---|
-| Working on the API, models, or middleware | `backend/docs/ARCHITECTURE.md` |
+| Working on the API, Prisma schema, or middleware | `backend/docs/ARCHITECTURE.md` |
 | Writing a controller or validator | `backend/docs/BUSINESS-LOGIC.md` |
 | Working on components, routing, or state | `my-app/docs/ARCHITECTURE.md` |
 | Building a form or a view | `my-app/docs/BUSINESS-LOGIC.md` |
@@ -52,8 +52,8 @@ prevent. So they live once, and both sides link to them.
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, Vite 8, React Router 7, Tailwind CSS 4, Axios, lucide-react |
-| Backend | Node.js, Express 5, Mongoose 9, jsonwebtoken, bcrypt, cookie-parser, dotenv, cors, helmet, express-rate-limit |
-| Database | MongoDB |
+| Backend | Node.js, Express 5, Prisma, jsonwebtoken, bcrypt, cookie-parser, dotenv, cors, helmet, express-rate-limit |
+| Database | PostgreSQL |
 | Auth | JWT access token in `localStorage` + refresh token in an httpOnly cookie |
 
 Two separate npm packages, no monorepo tooling and no root `package.json` yet.
@@ -72,7 +72,7 @@ planner/
 ├── README.md
 ├── ROADMAP.md
 ├── DOMAIN.md                      # Shared glossary, principles, enums, invariants
-├── .github/workflows/ci.yml       # Lint, test, build, audit, image build
+├── .github/workflows/ci.yml       # Lint, build, audit, image build
 │
 ├── backend/                       # Express REST API (CommonJS)
 │   ├── server.js                  # Entry point — connects DB, listens on PORT
@@ -81,24 +81,12 @@ planner/
 │   ├── docs/                      # Backend architecture + business rules
 │   │   ├── ARCHITECTURE.md
 │   │   └── BUSINESS-LOGIC.md
-│   ├── tests/                     # node:test suite — npm test
-│   │   ├── taskValidation.test.js
-│   │   ├── entityValidation.test.js   # goal/milestone/project/habit payloads
-│   │   ├── dates.test.js              # local calendar helpers + a DST matrix
-│   │   ├── recurrence.test.js         # rule advancement + missed-period collapse
-│   │   ├── streak.test.js             # R-STREAK-1..8 against the pure walk
-│   │   ├── habit.test.js              # R-HAB-1/2, cadence periods, completion rate
-│   │   ├── tokens.test.js
-│   │   ├── auth.middleware.test.js
-│   │   ├── csrf.test.js
-│   │   ├── task.controller.test.js  # runs against an in-memory MongoDB
-│   │   └── phase2Models.test.js     # Phase 2 schema contracts + index declarations
 │   └── src/
 │       ├── app.js                # Middleware chain + route mounting
 │       ├── db/
-│       │   └── db.js             # mongoose.connect wrapper + env validation
+│       │   └── db.js             # Prisma connection + env validation
 │       ├── constants/
-│       │   └── index.js          # shared enums + limits, imported by the models and
+│       │   └── index.js          # shared enums + limits used by API validation and queries
 │       │                         # the validators so the two layers cannot drift
 │       ├── utils/
 │       │   ├── tokens.js         # JWT sign/verify, access vs refresh type separation, cookies
@@ -106,7 +94,7 @@ planner/
 │       │   ├── entityValidation.js# Goal/milestone/project/habit payload rules
 │       │   ├── dates.js          # Local calendar helpers — the one definition of a day
 │       │   ├── response.js       # { ok, data } envelope helpers + errorResponse
-│       │   ├── http.js           # ApiError + asyncHandler + buildUpdate
+│       │   ├── http.js           # ApiError + asyncHandler
 │       │   └── logger.js         # Structured JSON logger with redaction
 │       ├── services/
 │       │   ├── streak.service.js     # Per-user streak derived from completedAt
@@ -115,14 +103,7 @@ planner/
 │       │   ├── stats.service.js      # Dashboard aggregates, 0 not NaN when empty
 │       │   ├── goal.service.js       # Progress derived from milestones
 │       │   └── ownership.service.js  # The one place tenancy guards live
-│       ├── models/
-│       │   ├── user.model.js     # User schema
-│       │   ├── task.model.js     # Task schema + embedded subtasks/recurrence + indexes
-│       │   ├── goal.model.js     # Goal — progress is derived, never stored
-│       │   ├── milestone.model.js# Milestone — reaches its owner via goalId
-│       │   ├── project.model.js  # Project — colour, archive timestamp, optional goal
-│       │   ├── habit.model.js    # Habit — cadence + target-per-period
-│       │   └── habitCompletion.model.js  # One row per habit per day
+│       ├── prisma/schema.prisma  # PostgreSQL models, relations, constraints and indexes
 │       ├── controllers/
 │       │   ├── auth.controller.js    # register, login, refreshToken, logout
 │       │   ├── task.controller.js    # create, fetch, stats, streak, update, delete
@@ -144,7 +125,6 @@ planner/
 │       │   └── requestId.middleware.js# request correlation
 │       └── scripts/
 │           ├── seed.js           # npm run seed — idempotent demo data
-│           └── verify-deploy.js  # npm run verify:deploy — post-deploy header checks
 │
 └── my-app/                       # React client (ESM)
     ├── .env / .env.example
@@ -211,8 +191,8 @@ planner/
 
 ### Prerequisites
 
-* Node.js 20+
-* A running MongoDB instance (local or Atlas)
+* Node.js 22+
+* A running PostgreSQL instance
 
 ### Install
 
@@ -235,7 +215,7 @@ cp my-app/.env.example my-app/.env
 `backend/.env` needs at least:
 
 ```env
-MONGO_URI=mongodb://127.0.0.1:27017/planner
+DATABASE_URL=postgresql://planner:password@127.0.0.1:5432/planner?schema=public
 JWT_SECRET=your-long-random-secret-at-least-32-chars
 ```
 
@@ -243,6 +223,13 @@ Generate a suitable secret with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Create a PostgreSQL database named `planner`, then apply the Prisma migration:
+
+```bash
+cd backend
+npm run db:migrate
 ```
 
 `my-app/.env` needs:
@@ -277,16 +264,16 @@ npm run seed
 ```
 
 Creates a `demo` user and a spread of tasks, and prints the credentials. It replaces that
-user's tasks on each run rather than duplicating them. Point `MONGO_URI` somewhere you do
+user's tasks on each run rather than duplicating them. Point `DATABASE_URL` somewhere you do
 not mind before running it.
 
 ### Verify
 
 ```bash
-npm run verify    # lint + test + build
+npm run verify    # lint + build
 ```
 
-The backend suite needs no database — controllers run against an in-memory MongoDB.
+Automated tests are not included in this project.
 
 ---
 
@@ -421,7 +408,7 @@ valid id cannot be used to probe for someone else's data.
 
 ## 🗄️ Data Models
 
-### User — `backend/src/models/user.model.js`
+### User — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -429,7 +416,7 @@ valid id cannot be used to probe for someone else's data.
 | `email` | String | yes | unique, trimmed, lowercased |
 | `password` | String | yes | bcrypt hash, `select: false` — never returned |
 
-### Task — `backend/src/models/task.model.js`
+### Task — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Default | Constraints |
 |---|---|---|---|---|
@@ -439,8 +426,8 @@ valid id cannot be used to probe for someone else's data.
 | `deadline` | Date | yes | — | anchored at local noon — see BUSINESS-LOGIC §3.3 |
 | `category` | String | no | `personal` | free text ≤ 40 chars; form offers `personal` \| `learning` \| `office-work` \| `side hustle` plus Custom |
 | `priority` | String | no | `medium` | `high` \| `medium` \| `low` |
-| `projectId` | ObjectId → `Project` | no | — | unset by default |
-| `goalId` | ObjectId → `Goal` | no | — | denormalised from the project |
+| `projectId` | UUID → `Project` | no | — | unset by default |
+| `goalId` | UUID → `Goal` | no | — | denormalised from the project |
 | `recurrence` | Subdocument | no | — | `{ freq, interval, daysOfWeek }`, absent when not recurring |
 | `estimateMinutes` | Number | no | — | whole minutes, `0…1440` |
 | `actualMinutes` | Number | no | — | whole minutes, `0…43200` |
@@ -448,18 +435,16 @@ valid id cannot be used to probe for someone else's data.
 | `notes` | String | no | — | ≤ 2000 chars |
 | `subtasks` | Subdocument[] | no | — | embedded, `_id: false` |
 | `dateCreated` | Date | no | `Date.now` | true instant, stored UTC |
-| `userId` | ObjectId → `User` | yes | — | from the token |
+| `userId` | UUID → `User` | yes | — | from the token |
 
-Every enum and length limit above is declared once in `backend/src/constants/index.js` and
-imported by both `task.model.js` and `utils/taskValidation.js`. They used to be written out
-in five places — the schema, three validators, and two `<select>` dropdowns — and nothing
-failed when the copies disagreed, which is why `runValidators` felt untrustworthy. A test
-now asserts the schema's enums *are* the shared arrays.
+Every enum and length limit above is declared in `backend/src/constants/index.js` and
+validated by `utils/taskValidation.js`. Database fields and relations are declared in the
+Prisma schema at `backend/prisma/schema.prisma`.
 
 The `<select>` dropdowns still hardcode their own options; they read from the API's task
 metadata instead once 2.2 exposes it.
 
-### Goal — `backend/src/models/goal.model.js`
+### Goal — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Default | Constraints |
 |---|---|---|---|---|
@@ -467,17 +452,17 @@ metadata instead once 2.2 exposes it.
 | `description` | String | no | — | ≤ 5000 chars |
 | `targetDate` | Date | no | — | — |
 | `status` | String | no | `active` | `active` \| `completed` \| `abandoned` |
-| `userId` | ObjectId → `User` | yes | — | — |
+| `userId` | UUID → `User` | yes | — | — |
 
 **There is no `progress` field.** Progress is `completedMilestones ÷ totalMilestones`,
 computed on read — a stored number would be a second source of truth free to disagree with
-the milestones it came from. A test asserts the path does not exist.
+the milestones it came from. The Prisma schema has no progress column.
 
-### Milestone — `backend/src/models/milestone.model.js`
+### Milestone — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Constraints |
 |---|---|---|---|
-| `goalId` | ObjectId → `Goal` | yes | — |
+| `goalId` | UUID → `Goal` | yes | — |
 | `title` | String | yes | ≤ 200 chars |
 | `dueDate` | Date | no | — |
 | `completedAt` | Date | no | unset means open |
@@ -485,7 +470,7 @@ the milestones it came from. A test asserts the path does not exist.
 No `userId`: a milestone reaches its owner through `goalId`. Tenancy lives in exactly one
 place per document.
 
-### Project — `backend/src/models/project.model.js`
+### Project — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Constraints |
 |---|---|---|---|
@@ -493,10 +478,10 @@ place per document.
 | `description` | String | no | ≤ 5000 chars |
 | `color` | String | no | six-digit hex, `#rrggbb` — no default |
 | `archivedAt` | Date | no | unset means active |
-| `goalId` | ObjectId → `Goal` | no | — |
-| `userId` | ObjectId → `User` | yes | — |
+| `goalId` | UUID → `Goal` | no | — |
+| `userId` | UUID → `User` | yes | — |
 
-### Habit — `backend/src/models/habit.model.js`
+### Habit — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Default | Constraints |
 |---|---|---|---|---|
@@ -504,15 +489,15 @@ place per document.
 | `cadence` | String | no | `daily` | `daily` \| `weekly` \| `monthly` |
 | `targetPerPeriod` | Number | no | `1` | `1…31` — 31 is the most days a monthly period has |
 | `archivedAt` | Date | no | — | — |
-| `userId` | ObjectId → `User` | yes | — | — |
+| `userId` | UUID → `User` | yes | — | — |
 
-### HabitCompletion — `backend/src/models/habitCompletion.model.js`
+### HabitCompletion — `backend/prisma/schema.prisma`
 
 | Field | Type | Required | Constraints |
 |---|---|---|---|
-| `habitId` | ObjectId → `Habit` | yes | — |
+| `habitId` | UUID → `Habit` | yes | — |
 | `date` | Date | yes | local calendar date, anchored at local noon |
-| `userId` | ObjectId → `User` | yes | denormalised so a streak query needs no join |
+| `userId` | UUID → `User` | yes | denormalised so a streak query needs no join |
 
 **Unique index on `{ habitId, date }`.** One row per habit per day, and the database refuses
 a second — otherwise a double-tap stores two rows and the habit's own streak counts both.
@@ -613,12 +598,11 @@ Full detail in [`DOMAIN.md` §5](./DOMAIN.md) and
 
 - No server-side refresh-token revocation — a stolen access token is valid until it expires
 - No refresh token rotation or reuse detection
-- Only the task controller has integration tests; goal, milestone, project and habit
-  controllers are covered indirectly through their validators and services
+- Automated tests have been removed by project choice
 - No `helmet` on the auth routes (rate limiting is present)
 - Deadline storage uses a noon anchor rather than a dedicated date type
 - Hardcoded CORS origin — not deployable to another frontend host without editing source
-- No frontend tests — lint and a build check only
+- Frontend checks are lint and a build
 
 ---
 

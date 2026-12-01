@@ -6,7 +6,7 @@
 # static files, so it has no server to attack and no Node runtime to keep patched.
 #
 # Before the first deploy, set the values marked sync: false in the dashboard:
-#   - MONGO_URI    (use Atlas or Render's own Postgres-free Mongo; not local)
+#   - DATABASE_URL (PostgreSQL connection string)
 #   - JWT_SECRET   (generate with the command in backend/.env.example)
 #
 # Note: the frontend build needs VITE_BASE_BACKEND_URL set to the API's URL. Because
@@ -30,7 +30,7 @@ services:
         value: 0.0.0.0
       - key: CORS_ORIGINS
         sync: false # e.g. https://planner-frontend.onrender.com
-      - key: MONGO_URI
+      - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true # Render generates a secret; must still be >= 32 chars
@@ -61,7 +61,7 @@ jobs:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: MONGO_URI
+      - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
@@ -72,4 +72,4 @@ jobs:
       - key: SEED_PASSWORD
         sync: false # change this before seeding anything real
     # Overrides the image's default command with the seed script.
-    dockerCommand: node backend/src/scripts/seed.js
+    dockerCommand: sh -c "npx prisma migrate deploy --schema backend/prisma/schema.prisma && node backend/src/scripts/seed.js"

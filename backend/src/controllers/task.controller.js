@@ -1,5 +1,6 @@
-const Task = require('../models/task.model');
-const { asyncHandler, badRequest, notFound, buildUpdate } = require('../utils/http');
+const { prisma } = require('../db/db');
+const { toApiEntity, prismaUpdateData } = require('../utils/apiEntity');
+const { asyncHandler, badRequest, notFound } = require('../utils/http');
 const { validateTaskPayload, isValidTaskId, parseCalendarDate } = require('../utils/taskValidation');
 const { ok, created } = require('../utils/response');
 const { materialiseNextOccurrence } = require('../services/recurrence.service');
@@ -30,10 +31,6 @@ const SORTABLE = {
     title: 'title',
 };
 
-// Escapes the user's search term before it is compiled, so a query containing "(" or "*"
-// matches literally instead of throwing or matching everything.
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 const createTask = asyncHandler(async (req, res) => {
@@ -45,9 +42,9 @@ const createTask = asyncHandler(async (req, res) => {
 
     // userId comes from the verified token, never from the body — otherwise any caller
     // could create tasks against another account.
-    const task = await Task.create({ ...value, userId: req.user });
+    const task = await prisma.task.create({ data: { ...value, userId: req.user } });
 
-    created(res, { message: 'Task created successfully', task });
+    created(res, { message: 'Task created successfully', task: toApiEntity(task) });
 });
 
 /*
@@ -58,18 +55,24 @@ const createTask = asyncHandler(async (req, res) => {
  * the query itself, so the client receives only what it renders.
  */
 const getTasks = asyncHandler(async (req, res) => {
-    const filter = { userId: req.user };
+    const where = { userId: req.user };
 
     // Optional filters, applied server-side so the client never has to fetch everything
     // to narrow it down.
-    if (req.query.status) filter.status = req.query.status;
-    if (req.query.priority) filter.priority = req.query.priority;
-    if (req.query.category) filter.category = req.query.category;
+    if (req.query.status) where.status = req.query.status;
+    if (req.query.priority) where.priority = req.query.priority;
+    if (req.query.category) where.category = req.query.category;
 
     // Hierarchy links, so a project or goal page can list only its own tasks without
     // pulling the rest of the collection over the wire.
-    if (req.query.projectId) filter.projectId = String(req.query.projectId);
-    if (req.query.goalId) filter.goalId = String(req.query.goalId);
+    if (req.query.projectId) {
+        if (!isValidTaskId(String(req.query.projectId))) throw badRequest('Invalid project id');
+        where.projectId = String(req.query.projectId);
+    }
+    if (req.query.goalId) {
+        if (!isValidTaskId(String(req.query.goalId))) throw badRequest('Invalid goal id');
+        where.goalId = String(req.query.goalId);
+    }
 
     /*
      * Date window on the deadline. Deadlines are stored anchored at local noon, so the
@@ -80,9 +83,9 @@ const getTasks = asyncHandler(async (req, res) => {
     const to = parseCalendarDate(req.query.to);
 
     if (from || to) {
-        filter.deadline = {};
-        if (from) filter.deadline.$gte = from;
-        if (to) filter.deadline.$lte = to;
+        where.deadline = {};
+        if (from) where.deadline.gte = from;
+        if (to) where.deadline.lte = to;
     }
 
     /*
@@ -90,19 +93,7 @@ const getTasks = asyncHandler(async (req, res) => {
      * Subtask titles and tags are included because "find the thing about the invoice" is
      * usually a note or a tag, not a title.
      */
-    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-
-    if (query) {
-        const pattern = new RegExp(escapeRegex(query), 'i');
-
-        filter.$or = [
-            { title: pattern },
-            { description: pattern },
-            { notes: pattern },
-            { 'subtasks.title': pattern },
-            { tags: pattern },
-        ];
-    }
+    const query = typeof req.query.q === 'string' ? req.query.q.trim().toLocaleLowerCase() : '';
 
     // Pagination. `Number.parseInt` on a missing or non-numeric value yields NaN, which
     // `||` turns back into the default — so the fallback covers both cases without a
@@ -111,21 +102,31 @@ const getTasks = asyncHandler(async (req, res) => {
     const limit = clamp(Number.parseInt(req.query.limit, 10) || DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
 
     const sortKey = SORTABLE[req.query.sort] ?? 'dateCreated';
-    // Ties broken by `_id` so paging is stable: without it, two tasks created in the same
+    // Ties broken by `id` so paging is stable: without it, two tasks created in the same
     // millisecond can swap places between page 1 and page 2, and a row is skipped.
-    const sortDirection = req.query.order === 'asc' ? 1 : -1;
-
-    const [tasks, total] = await Promise.all([
-        Task.find(filter)
-            .sort({ [sortKey]: sortDirection, _id: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit),
-        Task.countDocuments(filter),
-    ]);
+    const sortDirection = req.query.order === 'asc' ? 'asc' : 'desc';
+    const orderBy = [{ [sortKey]: sortDirection }, { id: 'desc' }];
+    let total;
+    let tasks;
+    if (query) {
+        const candidates = await prisma.task.findMany({ where, orderBy });
+        const matching = candidates.filter((task) => {
+            const searchable = [task.title, task.description, task.notes, ...(task.tags ?? []), ...(task.subtasks ?? []).map((item) => item?.title)]
+                .filter(Boolean).join(' ').toLocaleLowerCase();
+            return searchable.includes(query);
+        });
+        total = matching.length;
+        tasks = matching.slice((page - 1) * limit, page * limit);
+    } else {
+        [tasks, total] = await Promise.all([
+            prisma.task.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit }),
+            prisma.task.count({ where }),
+        ]);
+    }
 
     ok(res, 200, {
         message: 'Tasks fetched successfully',
-        tasks,
+        tasks: toApiEntity(tasks),
         meta: {
             page,
             limit,
@@ -151,13 +152,13 @@ const getTask = asyncHandler(async (req, res) => {
 
     // Scoped by userId, so a valid id belonging to someone else is a 404 rather than a
     // 403 — the resource is treated as not existing, which does not confirm the id was real.
-    const task = await Task.findOne({ _id: id, userId: req.user }).lean();
+    const task = await prisma.task.findFirst({ where: { id, userId: req.user } });
 
     if (!task) {
         throw notFound('Task not found');
     }
 
-    ok(res, 200, { message: 'Task fetched successfully', task });
+    ok(res, 200, { message: 'Task fetched successfully', task: toApiEntity(task) });
 });
 
 const updateTask = asyncHandler(async (req, res) => {
@@ -186,15 +187,12 @@ const updateTask = asyncHandler(async (req, res) => {
      * re-saving a completed task must not move the day it was finished, or the streak
      * would rewrite its own history every time someone saved a form.
      *
-     * `buildUpdate` below handles the $set/$unset split, so an explicit clear still
-     * reaches Mongo as an unset rather than being dropped.
+     * Prisma receives nullable fields as null so an explicit clear is persisted.
      */
     let justCompleted = false;
 
     if (value.status === 'completed') {
-        const current = await Task.findOne({ _id: id, userId: req.user })
-            .select('status completedAt')
-            .lean();
+        const current = await prisma.task.findFirst({ where: { id, userId: req.user }, select: { status: true, completedAt: true } });
 
         if (!current) {
             throw notFound('Task not found');
@@ -207,18 +205,14 @@ const updateTask = asyncHandler(async (req, res) => {
         }
     }
 
-    // returnDocument was missing, so the *pre*-update document was sent back and the
-    // client rendered stale data. runValidators was also missing, which let an
-    // out-of-enum value be written straight to Mongo.
-    const task = await Task.findOneAndUpdate(
-        { _id: id, userId: req.user },
-        buildUpdate(value),
-        { returnDocument: 'after', runValidators: true }
-    );
+    // Prisma updateMany returns a count, so fetch the updated row after confirming the
+    // user's update matched. Input validation above rejects out-of-enum statuses.
+    const update = await prisma.task.updateMany({ where: { id, userId: req.user }, data: prismaUpdateData(value) });
 
-    if (!task) {
+    if (!update.count) {
         throw notFound('Task not found');
     }
+    const task = await prisma.task.findUnique({ where: { id } });
 
     /*
      * A recurring task, just completed, produces its next occurrence (R-RECUR-1).
@@ -231,8 +225,8 @@ const updateTask = asyncHandler(async (req, res) => {
 
     ok(res, 200, {
         message: 'Task updated successfully',
-        task,
-        ...(nextTask ? { nextTask } : {}),
+        task: toApiEntity(task),
+        ...(nextTask ? { nextTask: toApiEntity(nextTask) } : {}),
     });
 });
 
@@ -243,13 +237,13 @@ const deleteTask = asyncHandler(async (req, res) => {
         throw notFound('Task not found');
     }
 
-    const task = await Task.findOneAndDelete({ _id: id, userId: req.user });
-
+    const task = await prisma.task.findFirst({ where: { id, userId: req.user } });
     if (!task) {
         throw notFound('Task not found');
     }
+    await prisma.task.delete({ where: { id } });
 
-    ok(res, 200, { message: 'Task deleted successfully', task });
+    ok(res, 200, { message: 'Task deleted successfully', task: toApiEntity(task) });
 });
 
 /*

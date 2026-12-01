@@ -1,4 +1,4 @@
-const { isValidObjectId } = require('mongoose');
+const isValidUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 const { badRequest } = require('./http');
 const {
     TASK_STATUSES,
@@ -114,7 +114,7 @@ function normaliseMinutes(raw, { field, max }) {
 function normaliseRef(raw, field) {
     if (raw === null || raw === '') return { cleared: true };
 
-    if (!isValidObjectId(raw)) {
+    if (!isValidUuid(raw)) {
         return { errors: [`${field} must be a valid id`] };
     }
 
@@ -405,7 +405,7 @@ function validateTaskPayload(body, { partial = false } = {}) {
     return { value, errors };
 }
 
-const isValidTaskId = (id) => isValidObjectId(id);
+const isValidTaskId = (id) => isValidUuid(id);
 
 module.exports = {
     VALID_STATUSES,

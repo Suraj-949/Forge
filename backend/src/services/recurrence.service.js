@@ -1,4 +1,5 @@
-const Task = require('../models/task.model');
+const { prisma } = require('../db/db');
+const { toApiEntity } = require('../utils/apiEntity');
 const { logger } = require('../utils/logger');
 const { atNoon, addLocalDays, addLocalMonths, toLocalDayKey } = require('../utils/dates');
 
@@ -86,7 +87,7 @@ const nextFutureDeadline = (deadline, recurrence, today = new Date()) => {
     return cursor;
 };
 
-const serialiseForModel = (task) => ({
+const serialiseForPrisma = (task) => ({
     title: task.title,
     description: task.description,
     status: 'pending',
@@ -122,10 +123,11 @@ const materialiseNextOccurrence = async (task) => {
     if (!deadline) return null;
 
     try {
-        return await Task.create({ ...serialiseForModel(task), deadline });
+        const nextTask = await prisma.task.create({ data: { ...serialiseForPrisma(task), deadline } });
+        return toApiEntity(nextTask);
     } catch (error) {
         logger.error('Could not create the next occurrence of a recurring task', {
-            taskId: String(task._id),
+            taskId: String(task.id),
             error: error.message,
         });
 

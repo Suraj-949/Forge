@@ -1,5 +1,6 @@
-const Goal = require('../models/goal.model');
-const { asyncHandler, badRequest, buildUpdate } = require('../utils/http');
+const { prisma } = require('../db/db');
+const { toApiEntity, prismaUpdateData } = require('../utils/apiEntity');
+const { asyncHandler, badRequest } = require('../utils/http');
 const { ok, created } = require('../utils/response');
 const { validateGoalPayload, isValidEntityId } = require('../utils/entityValidation');
 const { withProgress, withProgressFor } = require('../services/goal.service');
@@ -10,11 +11,11 @@ const createGoal = asyncHandler(async (req, res) => {
 
     if (errors.length > 0) throw badRequest(errors[0], errors);
 
-    const goal = await Goal.create({ ...value, userId: req.user });
+    const goal = await prisma.goal.create({ data: { ...value, userId: req.user } });
 
     // Returned with progress (0%, zero milestones) rather than bare, so the create response
     // has the same shape as every later read and a client needs no special case for it.
-    created(res, { message: 'Goal created successfully', goal: await withProgress(goal) });
+    created(res, { message: 'Goal created successfully', goal: toApiEntity(await withProgress(goal)) });
 });
 
 /*
@@ -23,13 +24,13 @@ const createGoal = asyncHandler(async (req, res) => {
  * commitment, so it should not outrank one that is due.
  */
 const getGoals = asyncHandler(async (req, res) => {
-    const filter = { userId: req.user };
+    const where = { userId: req.user };
 
-    if (req.query.status) filter.status = req.query.status;
+    if (req.query.status) where.status = req.query.status;
 
-    const goals = await Goal.find(filter).sort({ targetDate: 1, _id: -1 }).lean();
+    const goals = await prisma.goal.findMany({ where, orderBy: [{ targetDate: 'asc' }, { id: 'desc' }] });
 
-    ok(res, 200, { message: 'Goals fetched successfully', goals: await withProgressFor(goals) });
+    ok(res, 200, { message: 'Goals fetched successfully', goals: toApiEntity(await withProgressFor(goals)) });
 });
 
 const getGoal = asyncHandler(async (req, res) => {
@@ -39,7 +40,7 @@ const getGoal = asyncHandler(async (req, res) => {
 
     const goal = await assertOwnedGoal(id, req.user);
 
-    ok(res, 200, { message: 'Goal fetched successfully', goal: await withProgress(goal) });
+    ok(res, 200, { message: 'Goal fetched successfully', goal: toApiEntity(await withProgress(goal)) });
 });
 
 const updateGoal = asyncHandler(async (req, res) => {
@@ -56,13 +57,11 @@ const updateGoal = asyncHandler(async (req, res) => {
     // alternative is a write that succeeds for any valid id.
     await assertOwnedGoal(id, req.user);
 
-    const goal = await Goal.findOneAndUpdate(
-        { _id: id, userId: req.user },
-        buildUpdate(value),
-        { returnDocument: 'after', runValidators: true }
-    ).lean();
+    const update = await prisma.goal.updateMany({ where: { id, userId: req.user }, data: prismaUpdateData(value) });
+    if (!update.count) throw badRequest('Goal not found');
+    const goal = await prisma.goal.findUnique({ where: { id } });
 
-    ok(res, 200, { message: 'Goal updated successfully', goal: await withProgress(goal) });
+    ok(res, 200, { message: 'Goal updated successfully', goal: toApiEntity(await withProgress(goal)) });
 });
 
 const deleteGoal = asyncHandler(async (req, res) => {

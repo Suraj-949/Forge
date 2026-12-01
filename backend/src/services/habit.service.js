@@ -1,8 +1,5 @@
-const mongoose = require('mongoose');
-const Habit = require('../models/habit.model');
-const HabitCompletion = require('../models/habitCompletion.model');
+const { prisma } = require('../db/db');
 const {
-    SERVER_TIMEZONE,
     toLocalDayKey,
     fromLocalDayKey,
     addLocalDays,
@@ -192,28 +189,14 @@ const completionRate = (dayKeys, cadence, target, todayKey) => {
 };
 
 const completionDays = async (habitId) => {
-    const docs = await HabitCompletion.aggregate([
-        { $match: { habitId: new mongoose.Types.ObjectId(String(habitId)) } },
-        { $sort: { date: 1 } },
-        { $limit: MAX_DAYS_TO_SCAN },
-        {
-            $project: {
-                day: {
-                    $dateToString: {
-                        format: '%Y-%m-%d',
-                        date: '$date',
-                        timezone: SERVER_TIMEZONE,
-                    },
-                },
-            },
-        },
-    ]);
-
-    return docs.map((doc) => doc.day).filter(Boolean);
+    const rows = await prisma.habitCompletion.findMany({
+        where: { habitId }, orderBy: { date: 'asc' }, take: MAX_DAYS_TO_SCAN, select: { date: true },
+    });
+    return rows.map(({ date }) => toLocalDayKey(date)).filter(Boolean);
 };
 
 const summarise = async (habit, todayKey = todayLocalKey()) => {
-    const days = await completionDays(habit._id);
+    const days = await completionDays(habit.id);
     const { cadence, targetPerPeriod = 1 } = habit;
 
     return {
@@ -229,10 +212,10 @@ const summarise = async (habit, todayKey = todayLocalKey()) => {
  *
  * Kept as N queries rather than an aggregation across habits because the per-habit
  * period logic is the same pure function either way, and a single pipeline that also
- * bucketed by cadence would duplicate it in MQL.
+ * bucketed by cadence would duplicate the shared calendar logic.
  */
-const summariseAll = async (userId, todayKey = todayLocalKey()) => {
-    const habits = await Habit.find({ userId, archivedAt: null }).lean();
+const summariseAll = async (userId, todayKey = todayLocalKey(), where = { userId, archivedAt: null }) => {
+    const habits = await prisma.habit.findMany({ where });
 
     return Promise.all(
         habits.map(async (habit) => ({

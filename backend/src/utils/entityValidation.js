@@ -1,4 +1,4 @@
-const { isValidObjectId } = require('mongoose');
+const isValidUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 const { parseCalendarDate } = require('./taskValidation');
 const {
     GOAL_STATUSES,
@@ -6,6 +6,11 @@ const {
     MAX_TITLE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
 } = require('../constants');
+
+
+
+
+
 
 /*
  * Validators for the Phase 2 domain entities: Goal, Milestone, Project, Habit.
@@ -25,6 +30,11 @@ const {
 const MAX_HABIT_TARGET = 31;
 
 const PROJECT_COLOUR = /^#[0-9a-fA-F]{6}$/;
+
+
+
+
+
 
 /*
  * A calendar date that may be cleared.
@@ -50,15 +60,26 @@ function normaliseDate(raw, field) {
     return { value: withTime };
 }
 
+
+
+
+
+
+
 function normaliseRef(raw, field) {
     if (raw === null || raw === '') return { cleared: true };
 
-    if (!isValidObjectId(raw)) {
+    if (!isValidUuid(raw)) {
         return { errors: [`${field} must be a valid id`] };
     }
 
     return { value: String(raw) };
 }
+
+
+
+
+
 
 function normaliseTitle(body, value, errors, { partial, field = 'title', label = 'Title' }) {
     if (partial && body[field] === undefined) return;
@@ -80,6 +101,10 @@ function normaliseTitle(body, value, errors, { partial, field = 'title', label =
     value[field] = title;
 }
 
+
+
+
+
 function normaliseDescription(body, value, errors) {
     if (body.description === undefined) return;
 
@@ -94,6 +119,9 @@ function normaliseDescription(body, value, errors) {
     }
 }
 
+
+
+
 function dateField(body, value, errors, key, label) {
     if (body[key] === undefined) return;
 
@@ -103,6 +131,9 @@ function dateField(body, value, errors, key, label) {
     else value[key] = result.cleared ? undefined : result.value;
 }
 
+
+
+
 function refField(body, value, errors, key, label) {
     if (body[key] === undefined) return;
 
@@ -111,6 +142,9 @@ function refField(body, value, errors, key, label) {
     if (result.errors) errors.push(...result.errors);
     else value[key] = result.cleared ? undefined : result.value;
 }
+
+
+
 
 /*
  * Goal: title required; status optional, no default beyond the schema's — a goal the user
@@ -134,6 +168,9 @@ function validateGoalPayload(body, { partial = false } = {}) {
 
     return { value, errors };
 }
+
+
+
 
 /*
  * Milestone: always belongs to a goal. Milestones carry no `userId` of their own, so the
@@ -162,6 +199,9 @@ function validateMilestonePayload(body, { partial = false } = {}) {
     return { value, errors };
 }
 
+
+
+
 /*
  * Project: colour is validated here rather than only by the schema, because the schema's
  * `match` surfaces as a ValidationError *after* the document is built, where the message
@@ -189,6 +229,11 @@ function validateProjectPayload(body, { partial = false } = {}) {
 
     return { value, errors };
 }
+
+
+
+
+
 
 /*
  * Habit: the cadence/target pair drives every streak calculation, so a target that cannot
@@ -223,6 +268,13 @@ function validateHabitPayload(body, { partial = false } = {}) {
     return { value, errors };
 }
 
+
+
+
+
+
+
+
 /*
  * A habit tick. Anchored to local noon through the same helper as a task deadline, so the
  * unique index on (habitId, date) means "one tick per calendar day" rather than "one tick
@@ -252,7 +304,9 @@ function validateHabitCompletionPayload(body) {
     return { value, errors };
 }
 
-const isValidEntityId = (id) => isValidObjectId(id);
+
+
+const isValidEntityId = (id) => isValidUuid(id);
 
 module.exports = {
     MAX_HABIT_TARGET,

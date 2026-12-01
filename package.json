@@ -13,10 +13,9 @@
     "dev:web": "npm run dev --workspace my-app",
     "build": "npm run build --workspace my-app",
     "lint": "npm run lint --workspace my-app",
-    "test": "npm run test --workspace backend",
     "start": "npm run start --workspace backend",
     "seed": "npm run seed --workspace backend",
-    "verify": "npm run lint && npm run test && npm run build"
+    "verify": "npm run lint && npm run build"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -1,9 +1,9 @@
 /*
  * Shared enum and limit definitions.
  *
- * These values used to be written out twice — once as an `enum:` array in the Mongoose
+ * These values used to be written out twice — once as an `enum:` array in the Postgresose
  * schema and again as a `VALID_*` array in utils/taskValidation.js — with comments on
- * both sides holding them together by hand. Every model, validator and (later) service
+ * both sides holding them together by hand. Every Prisma query, validator and service
  * imports from here instead, so adding an enum value is a one-line change that cannot
  * leave the schema and the validator disagreeing.
  *

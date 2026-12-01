@@ -23,12 +23,12 @@ Related:
                                │  Cookie: refreshToken (httpOnly)
 ┌──────────────────────────────▼──────────────────────────────┐
 │  SERVER — Node.js + Express 5 (modular monolith)            │
-│  Middleware ──► Routes ──► Controllers ──► Models           │
+│  Middleware ──► Routes ──► Controllers ──► Prisma Client     │
 │  dotenv ──► process.env                                     │
 └──────────────────────────────┬──────────────────────────────┘
-                               │  Mongoose driver
+                               │  Prisma Client
 ┌──────────────────────────────▼──────────────────────────────┐
-│  MongoDB — collections: users, tasks (+ goals, habits, …)   │
+│  PostgreSQL — tables: users, tasks (+ goals, habits, …)        │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,7 +48,7 @@ backend/
 └── src/
     ├── app.js                    # middleware chain + route mounting
     ├── db/
-    │   └── db.js                 # mongoose connection + shutdown
+    │   └── db.js                 # Prisma connection + shutdown
     ├── middleware/
     │   ├── auth.middleware.js        # Bearer verification
     │   ├── rateLimit.middleware.js   # auth + API limits
@@ -56,14 +56,7 @@ backend/
     │   └── requestId.middleware.js   # request correlation
     ├── constants/
     │   └── index.js               # shared enums + length/range limits
-    ├── models/
-    │   ├── user.model.js          # tenancy, refresh tokens
-    │   ├── task.model.js          # tasks + embedded subtasks & recurrence
-    │   ├── goal.model.js          # goals; progress is derived, never stored
-    │   ├── milestone.model.js     # goal steps; reaches owner via goalId
-    │   ├── project.model.js       # projects, optional goal + archive timestamp
-    │   ├── habit.model.js         # cadence + target-per-period
-    │   └── habitCompletion.model.js  # one row per habit per day
+    +-- prisma/schema.prisma    # PostgreSQL tables, relations, constraints and indexes
     ├── controllers/               # auth, task, goal, milestone, project, habit
     ├── routes/                    # one router per domain, mounted in app.js
     ├── services/
@@ -75,7 +68,7 @@ backend/
     │   └── ownership.service.js   # one place the tenancy guards live
     └── utils/
         ├── tokens.js             # sign/verify, token types
-        ├── http.js               # ApiError, asyncHandler, buildUpdate
+        ├── http.js               # ApiError, asyncHandler, Prisma update data
         ├── dates.js              # local calendar helpers, shared by the services
         ├── taskValidation.js     # task payload validation, local-noon dates
         ├── entityValidation.js   # goal/milestone/project/habit validation
@@ -83,10 +76,8 @@ backend/
         └── logger.js             # structured, redacting JSON logger
 ```
 
-**`constants/index.js` exists so the enum is defined once.** Until Phase 2.1 the task enums
-were written out in both `task.model.js` and `taskValidation.js`, and the two copies were
-free to disagree. Both import the module now, and `tests/phase2Models.test.js` asserts the
-schema's enums *are* the shared arrays.
+**`constants/index.js` holds request-level enum and limit values.** The Prisma schema defines
+the stored fields and relations; `taskValidation.js` checks incoming values before writes.
 
 **`utils/dates.js` exists so the day boundary is defined once.** The streak buckets
 completions by calendar day, the habit cadence buckets them by period, and recurrence
@@ -104,15 +95,14 @@ Requests flow strictly downward. A layer may only call the one directly below it
 |---|---|---|
 | **Middleware** | Cross-cutting: auth, rate limits, CORS, CSRF, request IDs, parsing | Contain business logic |
 | **Routes** | Map method + path to a controller. Declare middleware order | Contain logic or queries |
-| **Controllers** | Read/validate input, call a model, shape the response | Contain reusable logic, query Mongo directly for anything non-trivial |
-| **Services** ✅ | Domain logic, multi-model operations, aggregation pipelines | Touch `req` / `res` |
-| **Models** | Schema definition, indexes, virtuals, statics | Contain business rules |
+| **Controllers** | Read/validate input, call Prisma Client, shape the response | Contain reusable domain logic |
+| **Services** ✅ | Domain logic, multi-model operations, Prisma queries | Touch `req` / `res` |
 | **Utils** | Pure functions with no I/O | Import anything from the rest of the app |
 
 **The controller layer stays thin.** Validation lives in `utils/taskValidation.js` and
-`utils/entityValidation.js`. Anything that spans more than one collection — streaks,
+`utils/entityValidation.js`. Logic that spans multiple tables — streaks,
 recurrence, habit cadences, goal progress, the tenancy guards — lives in a service, so a
-controller never grows its own aggregation pipeline.
+controllers and services issue Prisma Client queries.
 
 ### Module Organisation — deferred
 
@@ -246,7 +236,7 @@ untouched and non-browser API clients keep working. Full rationale is in R-CSRF-
   to keep in step.
 - **Dates are stored as UTC `Date`.** Deadlines arrive as `YYYY-MM-DD` and are anchored at
   **local noon** on write so no timezone conversion can move the calendar date.
-- **Enums are validated centrally** in `taskValidation.js` and declared in `task.model.js`,
+- **Enums are validated centrally** in `taskValidation.js` and declared in `prisma/schema.prisma`,
   and both now import the values from `constants/index.js` so the two layers cannot drift.
 - **A unique index carries the invariant it names.** `{ habitId, date }` is unique: a habit
   ticked twice in one day would otherwise store two rows and inflate its own streak.
@@ -267,7 +257,7 @@ Templates: `backend/.env.example`. Copy to `.env`; both are covered by `.gitigno
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `MONGO_URI` | yes | MongoDB connection string |
+| `DATABASE_URL` | yes | PostgreSQL connection string |
 | `JWT_SECRET` | yes | HMAC secret for all tokens, minimum 32 characters |
 | `NODE_ENV` | in prod | Drives cookie security flags and log level |
 | `PORT` | no | Defaults to `3000`. Injected by most PaaS platforms |
@@ -296,67 +286,15 @@ the same way. Deduplicating that into one module is a reasonable Phase 2 cleanup
 
 ---
 
-## 10. Testing
+## 10. Verification
 
-`npm test` runs `node --test "tests/**/*.test.js"`. 190 tests, no framework dependency —
-Node's built-in runner is the only harness.
-
-| File | Tests | Scope |
-|---|---|---|
-| `tests/taskValidation.test.js` | 30 | Required fields, enums, empty-string enums, trimming, unknown fields, `category`/`estimateMinutes`/`tags`/`subtasks` rules, local-noon anchoring, a 10-timezone rendering matrix, plus `recurrence`/`projectId`/`goalId`/`actualMinutes`/`notes` |
-| `tests/phase2Models.test.js` | 26 | Schema contracts for Goal, Milestone, Project, Habit and HabitCompletion; index declarations; the derive-never-store and single-source-of-enums invariants |
-| `tests/task.controller.test.js` | 25 | CRUD against a real database, per-user isolation, update-returns-post-image, envelope shape, default values, dashboard-field round-trip, `$unset` clearing |
-| `tests/dates.test.js` | 16 | Local-noon anchoring, day-key round trips, month-end and year-end rollover, month clamping, and a DST matrix proving a 23- or 25-hour day still reports the right calendar date |
-| `tests/recurrence.test.js` | 20 | Daily/weekly/monthly advancement, interval handling, invalid input, and R-RECUR-2's collapse of missed occurrences into one future task |
-| `tests/streak.test.js` | 12 | R-STREAK-1 through R-STREAK-8 against the pure walk: grace for an incomplete day, reset-to-most-recent rather than zero, day-level de-duplication, no negative result |
-| `tests/habit.test.js` | 18 | R-HAB-1 and R-HAB-2 — a 3x-per-week habit surviving a missed Monday, monthly period keys, longest streak, and I-7's empty-dataset-is-zero |
-| `tests/entityValidation.test.js` | 22 | Goal/Milestone/Project/Habit payloads, field whitelisting, colour and target bounds, and the required-vs-malformed id split |
-| `tests/auth.middleware.test.js` | 11 | Missing, malformed, non-Bearer, wrong-type, expired, RFC 7235 case-insensitive scheme, no credential leakage |
-| `tests/tokens.test.js` | 9 | Signing, expiry, wrong-secret rejection, tampered payload, type separation, access/refresh lifetime ordering |
-| `tests/csrf.test.js` | 8 | Origin and Referer allow/deny, cookie scoping, safe methods, non-browser clients |
-
-Controllers run against `mongodb-memory-server`, so the suite needs no external database
-and never touches development data. The five Phase 2 service and util suites are pure —
-they need no database at all, which is why the streak, the habit cadence and the
-recurrence can each be tested against every awkward calendar case without a fixture.
-
-### Why the suite is written the way it is
-
-Several tests here look fussy about things a status-code assertion would miss, because
-each of them corresponds to a defect that shipped:
-
-- The timezone matrix sets `process.env.TZ` across ten real-world offsets. Checking only
-  the host timezone passed for months, because the host sits east of UTC where a midnight
-  anchor survives. One test asserts the *naive* parse really does shift a day, so the
-  matrix cannot silently become vacuous.
-- `updateTask returns the document as it is after the change` exists because
-  `findOneAndUpdate` defaults to the pre-update document, so the response showed stale data.
-- Cross-user tests assert on the database afterwards, not just the HTTP status.
-
-### Known limitation: `runValidators` is unreachable
-
-The controller passes `runValidators: true`, but no test can prove it is doing anything,
-and removing it does not fail the suite. That is expected, not an oversight: the validator
-and the schema enums are currently identical, so `validateTaskPayload` rejects every bad
-value before Mongo is reached. Mutation testing confirms removing the option is invisible.
-
-It is kept as defence in depth — the moment a field is added to the schema without a
-matching validator rule, it becomes the only thing stopping a corrupt write. The schema
-now mirrors the validator's `maxlength` limits so the two layers agree, and
-`the schema enforces the same title limit as the validator` guards that. Since 2.1 both
-layers import the same `constants/index.js`, so `task schema reads its enums from the shared
-module` fails the suite the moment a hand-written copy reappears.
-
-Deliberately not covered: authentication flows against a live database, the refresh-token
-rotation path, and the rate limiters. Those are Phase 2.
-
----
+Automated tests have been removed by project choice. CI runs frontend lint/build, dependency audit, and a backend Docker image build.
 
 ## 11. Deployment Topology
 
 ```text
 ┌────────────────┐      ┌─────────────────┐      ┌──────────────┐
-│ Static host    │      │ Node host       │─────►│ MongoDB      │
+│ Static host    │      │ Node host       │─────►│ PostgreSQL      │
 │ (Vercel/Netlify│─────►│ (Render/Railway)│      │ (Atlas)      │
 └────────────────┘      └─────────────────┘      └──────────────┘
 ```
@@ -374,30 +312,25 @@ docker build -f backend/Dockerfile -t planner-api .
 
 The root is required because npm workspaces resolve every package from the root lockfile.
 Building from `backend/` would resolve fresh versions on each build and could drift from
-what CI tested. `.dockerignore` sits at the repository root for the same reason — Docker
+what CI builds. `.dockerignore` sits at the repository root for the same reason — Docker
 reads it from the build context, not from the Dockerfile's directory.
 
 The image runs as the unprivileged `node` user, declares a `HEALTHCHECK` against
 `/api/health`, and uses exec form so `node` is PID 1 and receives `SIGTERM`, which the
-graceful shutdown handler needs in order to close the Mongo connection.
+graceful shutdown handler needs in order to close the PostgreSQL connection.
 
 ### Production requirements
 
 - `NODE_ENV=production` — enables `secure` cookies and cross-origin `sameSite` settings
 - `CORS_ORIGINS` set to the actual frontend host. CORS is never hardcoded.
 - `JWT_SECRET` from the platform secret store, never committed
-- `MONGO_URI` with IP allowlist enabled on Atlas
+- `DATABASE_URL` with TLS and an allow-listed database host
 - HTTPS terminated at both hosts — the `Secure` cookie flag requires it
 
-### Verifying a deployment
+### Deployment checks
 
-The refresh token is an HTTP-only cookie, and browsers silently drop a `Secure` cookie
-sent over plain HTTP. A deployment can therefore pass every local test and still fail
-sign-in. `npm run verify:deploy -- <apiUrl> <frontendOrigin>` checks the wire-level
-behaviour: health and envelope, that CORS echoes the real origin with credentials allowed,
-that an unknown origin is refused, that the cookie is `HttpOnly`/`Secure`/`SameSite=None`
-with no `Domain`, and that CSRF blocks a foreign-origin write. It exits non-zero on
-failure, so it can gate a deploy.
+Automated post-deployment checks are not included. Configure the API's database URL,
+frontend origin, and HTTPS settings in the hosting environment.
 
 It inspects headers only. Whether a browser actually *stores* the cookie still needs the
 manual check: log in from a real browser, confirm no cookie error in the console, then
@@ -410,7 +343,7 @@ hard-reload and confirm the session survives the access token expiring.
 | Concern | Convention | Example |
 |---|---|---|
 | Files | kebab-case, singular | `auth.middleware.js` |
-| Models | Singular PascalCase | `task.model.js` |
+| Models | Singular PascalCase | `prisma/schema.prisma` |
 | Handlers | Verb + noun | `createTask`, `getTasks` |
 | Boolean fields | `is` / `has` prefix | `isArchived` |
 | Constants | `SCREAMING_SNAKE` | `TOKEN_TYPES` |

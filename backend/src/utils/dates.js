@@ -14,9 +14,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const BARE_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-// The zone the process is running in. Mongo aggregation pipelines that bucket by calendar
-// day have to name a timezone explicitly, and defaulting to UTC would disagree with the
-// local `new Date()` arithmetic used everywhere else here.
+// The zone the process is running in. Day bucketing in application code must use the same
+// timezone as the local `new Date()` arithmetic used everywhere else here.
 const SERVER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 const isDate = (value) => value instanceof Date && !Number.isNaN(value.getTime());

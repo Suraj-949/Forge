@@ -13,7 +13,7 @@
 # Run:
 #
 #   docker run -p 3000:3000 \
-#     -e MONGO_URI="mongodb://..." \
+#     -e DATABASE_URL="postgresql://..." \
 #     -e JWT_SECRET="<32+ chars>" \
 #     -e CORS_ORIGINS="https://your-app.example.com" \
 #     planner-api
@@ -37,9 +37,12 @@ COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/package.json
 
 # --workspace backend installs only the API's dependencies; --omit=dev leaves
-# mongodb-memory-server and the other test tooling out of the runtime image.
+# test tooling out of the runtime image.
 RUN npm ci --omit=dev --workspace backend \
     && npm cache clean --force
+
+COPY backend/prisma ./backend/prisma
+RUN npx prisma generate --schema backend/prisma/schema.prisma
 
 # ---- runtime --------------------------------------------------------------
 FROM node:22-bookworm-slim AS runtime
@@ -61,6 +64,7 @@ COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/package.json
 COPY backend/server.js ./backend/server.js
 COPY backend/src ./backend/src
+COPY backend/prisma ./backend/prisma
 
 # The image runs unprivileged; `node` (uid 1000) ships with the base image.
 USER node
@@ -71,5 +75,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" || exit 1
 
 # Exec form so node is PID 1 and receives SIGTERM, which the graceful shutdown
-# handler in server.js needs in order to close the Mongo connection.
-CMD ["node", "backend/server.js"]
+# handler in server.js needs in order to close the PostgreSQL pool.
+CMD ["sh", "-c", "npx prisma migrate deploy --schema backend/prisma/schema.prisma && node backend/server.js"]

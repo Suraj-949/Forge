@@ -1,7 +1,5 @@
-const mongoose = require('mongoose');
-const Task = require('../models/task.model');
+const { prisma } = require('../db/db');
 const {
-    SERVER_TIMEZONE,
     toLocalDayKey,
     fromLocalDayKey,
     addLocalDays,
@@ -39,29 +37,13 @@ const MAX_DAYS_TO_SCAN = 400;
  * 6pm completion in the wrong day for anyone east of UTC.
  */
 const completionDays = async (userId) => {
-    const docs = await Task.aggregate([
-        {
-            $match: {
-                userId: new mongoose.Types.ObjectId(String(userId)),
-                completedAt: { $ne: null },
-            },
-        },
-        {
-            $group: {
-                _id: {
-                    $dateToString: {
-                        format: '%Y-%m-%d',
-                        date: '$completedAt',
-                        timezone: SERVER_TIMEZONE,
-                    },
-                },
-            },
-        },
-        { $sort: { _id: -1 } },
-        { $limit: MAX_DAYS_TO_SCAN },
-    ]);
-
-    return docs.map((doc) => doc._id).filter(Boolean);
+    const rows = await prisma.task.findMany({
+        where: { userId, completedAt: { not: null } },
+        orderBy: { completedAt: 'desc' },
+        select: { completedAt: true },
+    });
+    return [...new Set(rows.map(({ completedAt }) => toLocalDayKey(completedAt)).filter(Boolean))]
+        .slice(0, MAX_DAYS_TO_SCAN);
 };
 
 /*
