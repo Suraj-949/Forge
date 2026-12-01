@@ -8,7 +8,6 @@ import {
     STATUS_VARIANTS,
 } from '../../constants/taskMeta'
 import { daysBetween, formatDateKey } from '../../utils/dates'
-import { Play } from 'lucide-react'
 
 /*
  * Compact task row for the dashboard's Today's Tasks card.
@@ -17,7 +16,7 @@ import { Play } from 'lucide-react'
  * to the full task; the orange "Start Focus" action appears on in-progress work and on
  * the first pending task, arming the focus timer below.
  */
-const TodayTaskRow = ({ task, onToggle, onFocused }) => {
+const TodayTaskRow = ({ task, onToggle }) => {
     const todayKey = formatDateKey(new Date())
     const dayOffset = task.deadline ? daysBetween(todayKey, task.deadline) : null
 

@@ -1,5 +1,5 @@
 import Button from '../ui/Button'
-import { Bell, CalendarDays, Menu, Plus } from 'lucide-react'
+import { CalendarDays, Menu, Plus } from 'lucide-react'
 import { formatToday } from '../../utils/dates'
 import ThemeToggle from '../ui/ThemeToggle'
 
@@ -44,14 +44,6 @@ const TopBar = ({ notifications, title, subtitle, onOpenCreate, onOpenNav, onCre
                 </span>
 
                 <ThemeToggle />
-
-                {/* <button
-                    type="button"
-                    aria-label="Notifications"
-                    className="relative rounded-control p-1.5 text-content-muted transition hover:bg-surface-overlay hover:text-content"
-                >
-                    <Bell className="h-4 w-4" strokeWidth={1.8} />
-                </button> */}
 
                 <NotificationPanel items={notifications} />
 
