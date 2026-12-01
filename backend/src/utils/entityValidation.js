@@ -2,6 +2,7 @@ const isValidUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-
 const { parseCalendarDate } = require('./taskValidation');
 const {
     GOAL_STATUSES,
+    PROJECT_STATUSES,
     HABIT_CADENCES,
     MAX_TITLE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
@@ -182,6 +183,7 @@ function validateMilestonePayload(body, { partial = false } = {}) {
     const value = {};
 
     normaliseTitle(body, value, errors, { partial, label: 'Milestone title' });
+    normaliseDescription(body, value, errors);
     dateField(body, value, errors, 'dueDate', 'Due date');
     dateField(body, value, errors, 'completedAt', 'Completed at');
 
@@ -213,6 +215,12 @@ function validateProjectPayload(body, { partial = false } = {}) {
 
     normaliseTitle(body, value, errors, { partial });
     normaliseDescription(body, value, errors);
+    dateField(body, value, errors, 'deadline', 'Deadline');
+
+    if (body.status !== undefined) {
+        if (!PROJECT_STATUSES.includes(body.status)) errors.push(`Status must be one of: ${PROJECT_STATUSES.join(', ')}`);
+        else value.status = body.status;
+    }
 
     if (body.color !== undefined) {
         if (body.color === null || body.color === '') {

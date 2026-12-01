@@ -11,8 +11,10 @@ import EmptyState from '../components/ui/EmptyState'
 import LoadingRow from '../components/ui/LoadingRow'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useProjects, useProjectActions } from '../hooks/useProjects'
+import { useGoals } from '../hooks/useGoals'
 import { errorMessage } from '../hooks/useResource'
 import { PROJECT_COLOURS, PROJECT_COLOUR_FALLBACK } from '../constants/projectMeta'
+import { toDateInputValue } from '../utils/dates'
 import { Pencil, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 
 /*
@@ -21,10 +23,13 @@ import { Pencil, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
  * Deliberately small: a project is a name, a note and an optional colour. Anything more
  * (task counts, progress) is derived elsewhere rather than collected here.
  */
-const ProjectForm = ({ open, initial, onClose, onSubmit }) => {
+const ProjectForm = ({ open, initial, goals, onClose, onSubmit }) => {
     const [title, setTitle] = useState(initial?.title ?? '')
     const [description, setDescription] = useState(initial?.description ?? '')
     const [color, setColor] = useState(initial?.color ?? '')
+    const [goalId, setGoalId] = useState(initial?.goalId ?? '')
+    const [status, setStatus] = useState(initial?.status ?? 'active')
+    const [deadline, setDeadline] = useState(toDateInputValue(initial?.deadline))
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
 
@@ -34,7 +39,7 @@ const ProjectForm = ({ open, initial, onClose, onSubmit }) => {
         setError(null)
 
         try {
-            await onSubmit({ title: title.trim(), description: description.trim(), color: color || null })
+            await onSubmit({ title: title.trim(), description: description.trim(), color: color || null, goalId: goalId || null, status, deadline: deadline || null })
             onClose()
         } catch (err) {
             setError(errorMessage(err, 'Could not save the project'))
@@ -82,6 +87,26 @@ const ProjectForm = ({ open, initial, onClose, onSubmit }) => {
                         />
                     </div>
 
+                    <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="project-goal">Goal (optional)</Label>
+                            <select id="project-goal" value={goalId} onChange={(event) => setGoalId(event.target.value)} className="h-8 w-full rounded-control border border-border bg-surface-input px-2 text-xs text-content">
+                                <option value="">Independent project</option>
+                                {goals.map((goal) => <option key={goal._id} value={goal._id}>{goal.title}</option>)}
+                            </select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="project-status">Status</Label>
+                            <select id="project-status" value={status} onChange={(event) => setStatus(event.target.value)} className="h-8 w-full rounded-control border border-border bg-surface-input px-2 text-xs text-content">
+                                <option value="active">Active</option><option value="on-hold">On hold</option><option value="completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="project-deadline">Deadline</Label>
+                        <Input id="project-deadline" type="date" size="sm" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
+                    </div>
+
                     <div className="space-y-1.5">
                         <Label>Colour</Label>
                         <div className="flex flex-wrap gap-1.5">
@@ -120,6 +145,7 @@ const ProjectsPage = () => {
     const { projects, isLoading, error, refetch } = useProjects({ archived })
 
     const { create, update, archive, restore, remove } = useProjectActions()
+    const { goals } = useGoals()
 
     const [formOpen, setFormOpen] = useState(false)
     const [editing, setEditing] = useState(null)
@@ -278,6 +304,7 @@ const ProjectsPage = () => {
                 key={editing?._id ?? 'new-project'}
                 open={formOpen}
                 initial={editing}
+                goals={goals}
                 onClose={() => {
                     setFormOpen(false)
                     setEditing(null)

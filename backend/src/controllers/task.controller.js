@@ -6,6 +6,7 @@ const { ok, created } = require('../utils/response');
 const { materialiseNextOccurrence } = require('../services/recurrence.service');
 const { getStats } = require('../services/stats.service');
 const { getStreak, getLongestStreak } = require('../services/streak.service');
+const { resolveTaskLinks } = require('../services/ownership.service');
 
 /*
  * Pagination bounds.
@@ -40,9 +41,14 @@ const createTask = asyncHandler(async (req, res) => {
         throw badRequest(errors[0], errors);
     }
 
+    await resolveTaskLinks(value, req.body, req.user);
+
     // userId comes from the verified token, never from the body — otherwise any caller
     // could create tasks against another account.
-    const task = await prisma.task.create({ data: { ...value, userId: req.user } });
+    const task = await prisma.task.create({
+        data: { ...value, userId: req.user },
+        include: { goal: { select: { id: true, title: true } }, project: { select: { id: true, title: true } }, milestone: { select: { id: true, title: true } } },
+    });
 
     created(res, { message: 'Task created successfully', task: toApiEntity(task) });
 });
@@ -109,7 +115,7 @@ const getTasks = asyncHandler(async (req, res) => {
     let total;
     let tasks;
     if (query) {
-        const candidates = await prisma.task.findMany({ where, orderBy });
+        const candidates = await prisma.task.findMany({ where, orderBy, include: { goal: { select: { id: true, title: true } }, project: { select: { id: true, title: true } }, milestone: { select: { id: true, title: true } } } });
         const matching = candidates.filter((task) => {
             const searchable = [task.title, task.description, task.notes, ...(task.tags ?? []), ...(task.subtasks ?? []).map((item) => item?.title)]
                 .filter(Boolean).join(' ').toLocaleLowerCase();
@@ -119,7 +125,7 @@ const getTasks = asyncHandler(async (req, res) => {
         tasks = matching.slice((page - 1) * limit, page * limit);
     } else {
         [tasks, total] = await Promise.all([
-            prisma.task.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit }),
+            prisma.task.findMany({ where, orderBy, skip: (page - 1) * limit, take: limit, include: { goal: { select: { id: true, title: true } }, project: { select: { id: true, title: true } }, milestone: { select: { id: true, title: true } } } }),
             prisma.task.count({ where }),
         ]);
     }
@@ -152,7 +158,7 @@ const getTask = asyncHandler(async (req, res) => {
 
     // Scoped by userId, so a valid id belonging to someone else is a 404 rather than a
     // 403 — the resource is treated as not existing, which does not confirm the id was real.
-    const task = await prisma.task.findFirst({ where: { id, userId: req.user } });
+    const task = await prisma.task.findFirst({ where: { id, userId: req.user }, include: { goal: { select: { id: true, title: true } }, project: { select: { id: true, title: true } }, milestone: { select: { id: true, title: true } } } });
 
     if (!task) {
         throw notFound('Task not found');
@@ -178,6 +184,10 @@ const updateTask = asyncHandler(async (req, res) => {
         throw badRequest('No valid fields provided to update');
     }
 
+    const existingTask = await prisma.task.findFirst({ where: { id, userId: req.user } });
+    if (!existingTask) throw notFound('Task not found');
+    await resolveTaskLinks(value, req.body, req.user, existingTask);
+
     /*
      * Stamp the first transition into `completed`, which is what the server-side streak
      * counts (R-STREAK-1 / R-STREAK-2).
@@ -192,7 +202,7 @@ const updateTask = asyncHandler(async (req, res) => {
     let justCompleted = false;
 
     if (value.status === 'completed') {
-        const current = await prisma.task.findFirst({ where: { id, userId: req.user }, select: { status: true, completedAt: true } });
+        const current = existingTask;
 
         if (!current) {
             throw notFound('Task not found');
@@ -212,7 +222,7 @@ const updateTask = asyncHandler(async (req, res) => {
     if (!update.count) {
         throw notFound('Task not found');
     }
-    const task = await prisma.task.findUnique({ where: { id } });
+    const task = await prisma.task.findUnique({ where: { id }, include: { goal: { select: { id: true, title: true } }, project: { select: { id: true, title: true } }, milestone: { select: { id: true, title: true } } } });
 
     /*
      * A recurring task, just completed, produces its next occurrence (R-RECUR-1).

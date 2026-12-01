@@ -10,9 +10,11 @@ import StatCard from '../components/ui/StatCard'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import TaskRow from '../components/tasks/TaskRow'
 import { useProjects, useProjectActions } from '../hooks/useProjects'
+import { useGoals } from '../hooks/useGoals'
 import { useTasks, useTaskActions, useStats } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { PROJECT_COLOUR_FALLBACK } from '../constants/projectMeta'
+import { toDateInputValue } from '../utils/dates'
 import { toViewTasks } from '../utils/taskAdapter'
 import { ArrowLeft, Archive, ArchiveRestore, Trash2, ListTodo, CheckCircle2 } from 'lucide-react'
 
@@ -29,6 +31,7 @@ const ProjectDetailPage = () => {
     const navigate = useNavigate()
 
     const { projects, isLoading, error, refetch } = useProjects()
+    const { goals } = useGoals()
     const { archive, restore, remove } = useProjectActions()
 
     const project = useMemo(() => projects.find((item) => String(item._id) === String(id)), [projects, id])
@@ -37,7 +40,7 @@ const ProjectDetailPage = () => {
         { projectId: id, limit: 50 },
         { enabled: Boolean(id) }
     )
-    const { stats } = useStats({ projectId: id })
+    const { stats, refetch: refetchStats } = useStats({ projectId: id })
     const { update } = useTaskActions()
 
     const [notice, setNotice] = useState(null)
@@ -67,13 +70,13 @@ const ProjectDetailPage = () => {
 
             try {
                 await update(current.id, { status: next })
-                await refetchTasks()
+                await Promise.all([refetchTasks(), refetchStats()])
             } catch (err) {
-                await refetchTasks()
+                await Promise.all([refetchTasks(), refetchStats()])
                 showError(err, 'Could not save that change')
             }
         },
-        [tasks, update, refetchTasks, setTasks, showError]
+        [tasks, update, refetchTasks, refetchStats, setTasks, showError]
     )
 
     const run = useCallback(
@@ -91,6 +94,7 @@ const ProjectDetailPage = () => {
 
     const openTasks = tasks.filter((task) => task.status !== 'completed')
     const completedTasks = tasks.filter((task) => task.status === 'completed')
+    const associatedGoal = goals.find((goal) => String(goal._id) === String(project?.goalId))
 
     return (
         <AppShell>
@@ -134,6 +138,11 @@ const ProjectDetailPage = () => {
                                 {project.description && (
                                     <p className="mt-1 whitespace-pre-wrap text-sm text-content-muted">{project.description}</p>
                                 )}
+                                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-content-subtle">
+                                    <Badge variant="neutral" square>{project.status ?? 'active'}</Badge>
+                                    {associatedGoal && <Link className="text-primary hover:underline" to={`/goals/${associatedGoal._id}`}>Goal: {associatedGoal.title}</Link>}
+                                    {project.deadline && <span>Due {toDateInputValue(project.deadline)}</span>}
+                                </div>
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1">

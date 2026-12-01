@@ -343,10 +343,10 @@ function validateTaskPayload(body, { partial = false } = {}) {
      * exists, and belongs to the same user, is the service layer's problem — a validator
      * that queried the database would turn every create into three round trips.
      */
-    for (const field of ['projectId', 'goalId']) {
+    for (const field of ['projectId', 'goalId', 'milestoneId']) {
         if (!has(field)) continue;
 
-        const label = field === 'projectId' ? 'Project' : 'Goal';
+        const label = field === 'projectId' ? 'Project' : field === 'goalId' ? 'Goal' : 'Milestone';
         const result = normaliseRef(body[field], label);
 
         if (result.errors) errors.push(...result.errors);

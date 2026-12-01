@@ -21,6 +21,7 @@ Documentation is split by the area it describes, so each file has one audience a
 | [`DOMAIN.md`](./DOMAIN.md) | Shared glossary, derive-never-store principle, enums, invariants |
 | [`backend/docs/ARCHITECTURE.md`](./backend/docs/ARCHITECTURE.md) | Express layering, request lifecycle, auth flow, envelope, deployment |
 | [`backend/docs/BUSINESS-LOGIC.md`](./backend/docs/BUSINESS-LOGIC.md) | Server-enforced rules: auth, tasks, dates, validation |
+| [`backend/docs/GOAL-WORKFLOW.md`](./backend/docs/GOAL-WORKFLOW.md) | Goal, milestone, project, task links and progress behavior |
 | [`my-app/docs/ARCHITECTURE.md`](./my-app/docs/ARCHITECTURE.md) | React layering, axios layer, state, routing, design system |
 | [`my-app/docs/BUSINESS-LOGIC.md`](./my-app/docs/BUSINESS-LOGIC.md) | Client validation parity, auth state, rendering rules, known gaps |
 
@@ -427,13 +428,14 @@ valid id cannot be used to probe for someone else's data.
 | `category` | String | no | `personal` | free text ≤ 40 chars; form offers `personal` \| `learning` \| `office-work` \| `side hustle` plus Custom |
 | `priority` | String | no | `medium` | `high` \| `medium` \| `low` |
 | `projectId` | UUID → `Project` | no | — | unset by default |
-| `goalId` | UUID → `Goal` | no | — | denormalised from the project |
-| `recurrence` | Subdocument | no | — | `{ freq, interval, daysOfWeek }`, absent when not recurring |
+| `goalId` | UUID → `Goal` | no | — | optional direct Goal association |
+| `milestoneId` | UUID → `Milestone` | no | — | optional; requires a consistent Goal |
+| `recurrence` | JSON | no | — | `{ freq, interval, daysOfWeek }`, absent when not recurring |
 | `estimateMinutes` | Number | no | — | whole minutes, `0…1440` |
 | `actualMinutes` | Number | no | — | whole minutes, `0…43200` |
 | `tags` | String[] | no | — | trimmed, lowercased, de-duplicated |
 | `notes` | String | no | — | ≤ 2000 chars |
-| `subtasks` | Subdocument[] | no | — | embedded, `_id: false` |
+| `subtasks` | JSON | no | — | embedded task checklist |
 | `dateCreated` | Date | no | `Date.now` | true instant, stored UTC |
 | `userId` | UUID → `User` | yes | — | from the token |
 
@@ -464,8 +466,10 @@ the milestones it came from. The Prisma schema has no progress column.
 |---|---|---|---|
 | `goalId` | UUID → `Goal` | yes | — |
 | `title` | String | yes | ≤ 200 chars |
+| `description` | String | no | ≤ 5000 chars |
 | `dueDate` | Date | no | — |
 | `completedAt` | Date | no | unset means open |
+| `tasks` | Task[] | no | optional task links; progress is derived when present |
 
 No `userId`: a milestone reaches its owner through `goalId`. Tenancy lives in exactly one
 place per document.
@@ -477,8 +481,10 @@ place per document.
 | `title` | String | yes | ≤ 200 chars |
 | `description` | String | no | ≤ 5000 chars |
 | `color` | String | no | six-digit hex, `#rrggbb` — no default |
-| `archivedAt` | Date | no | unset means active |
-| `goalId` | UUID → `Goal` | no | — |
+| `archivedAt` | Date | no | unset means not archived |
+| `status` | String | no | — | `active` \| `on-hold` \| `completed` |
+| `deadline` | Date | no | — |
+| `goalId` | UUID → `Goal` | no | optional relationship |
 | `userId` | UUID → `User` | yes | — |
 
 ### Habit — `backend/prisma/schema.prisma`
@@ -504,8 +510,8 @@ a second — otherwise a double-tap stores two rows and the habit's own streak c
 Un-ticking a day means deleting a row, which is correct by construction; a stored counter
 would need decrement logic that can be wrong.
 
-> Storage and validation only. Advancing a recurrence, counting a streak and deriving goal
-> progress arrive with the 2.2 services — none of these rules run yet.
+Goal and project relationships, task-driven milestone progress, and the connected workflow
+are documented in [`backend/docs/GOAL-WORKFLOW.md`](./backend/docs/GOAL-WORKFLOW.md).
 
 ---
 

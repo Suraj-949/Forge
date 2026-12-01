@@ -4,6 +4,7 @@ const { asyncHandler, badRequest, notFound } = require('../utils/http');
 const { ok, created } = require('../utils/response');
 const { validateMilestonePayload, isValidEntityId } = require('../utils/entityValidation');
 const { assertOwnedGoal, assertOwnedMilestone } = require('../services/ownership.service');
+const { milestonesWithProgress } = require('../services/goal.service');
 
 
 
@@ -53,7 +54,7 @@ const getMilestones = asyncHandler(async (req, res) => {
         ],
     });
 
-    ok(res, 200, { message: 'Milestones fetched successfully', milestones: toApiEntity(milestones) });
+    ok(res, 200, { message: 'Milestones fetched successfully', milestones: toApiEntity(await milestonesWithProgress(milestones)) });
 });
 
 
@@ -99,11 +100,13 @@ const setMilestoneCompleted = asyncHandler(async (req, res) => {
 
     if (!isValidEntityId(id)) throw badRequest('Invalid milestone id');
 
-    await assertOwnedMilestone(id, req.user);
+    const existing = await assertOwnedMilestone(id, req.user);
+    const linkedTasks = await prisma.task.count({ where: { milestoneId: id } });
+    if (linkedTasks > 0) throw badRequest('Milestone completion is derived from its linked tasks');
 
     const completed = req.body?.completed !== false;
 
-    const milestone = await prisma.milestone.update({ where: { id }, data: { completedAt: completed ? new Date() : null } });
+    const milestone = await prisma.milestone.update({ where: { id: existing.id }, data: { completedAt: completed ? new Date() : null } });
 
     if (!milestone) throw notFound('Milestone not found');
 

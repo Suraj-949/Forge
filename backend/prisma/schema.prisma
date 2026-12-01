@@ -33,8 +33,10 @@ model Task {
   priority String @default("medium")
   projectId String? @db.Uuid
   goalId String? @db.Uuid
+  milestoneId String? @db.Uuid
   project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   recurrence Json?
   estimateMinutes Int?
   actualMinutes Int?
@@ -45,6 +47,7 @@ model Task {
   @@index([userId, category])
   @@index([userId, projectId])
   @@index([userId, goalId])
+  @@index([milestoneId])
   @@index([userId, completedAt])
 }
 
@@ -67,8 +70,10 @@ model Milestone {
   goalId String @db.Uuid
   goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
   title String
+  description String?
   dueDate DateTime?
   completedAt DateTime?
+  tasks Task[]
   @@index([goalId, dueDate])
 }
 
@@ -78,6 +83,8 @@ model Project {
   description String?
   color String?
   archivedAt DateTime?
+  status String @default("active")
+  deadline DateTime?
   goalId String? @db.Uuid
   goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   userId String @db.Uuid

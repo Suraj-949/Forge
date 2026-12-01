@@ -130,6 +130,10 @@ export const toViewTask = (task) => ({
     recurrence: task.recurrence ?? null,
     projectId: task.projectId ?? null,
     goalId: task.goalId ?? null,
+    milestoneId: task.milestoneId ?? null,
+    goal: task.goal ?? null,
+    project: task.project ?? null,
+    milestone: task.milestone ?? null,
 
     // Kept for the weekly chart, which buckets completions by the day they happened.
     completedAt: task.completedAt ?? null,

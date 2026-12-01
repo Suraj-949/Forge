@@ -97,6 +97,7 @@ const serialiseForPrisma = (task) => ({
     priority: task.priority,
     projectId: task.projectId,
     goalId: task.goalId,
+    milestoneId: task.milestoneId,
     recurrence: task.recurrence,
     estimateMinutes: task.estimateMinutes,
     tags: task.tags,

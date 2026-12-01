@@ -6,6 +6,7 @@ Related:
 
 - [`../../DOMAIN.md`](../../DOMAIN.md) — shared vocabulary and invariants
 - [`BUSINESS-LOGIC.md`](./BUSINESS-LOGIC.md) — server-enforced rules
+- [`GOAL-WORKFLOW.md`](./GOAL-WORKFLOW.md) — entity relationships and derived progress
 - [`../../my-app/docs/ARCHITECTURE.md`](../../my-app/docs/ARCHITECTURE.md) — the client
 - [`../../README.md`](../../README.md) · [`../../ROADMAP.md`](../../ROADMAP.md)
 
@@ -231,7 +232,7 @@ untouched and non-browser API clients keep working. Full rationale is in R-CSRF-
 - **Index what you query** — `tasks.userId`, and the compound `{ userId, dateCreated }` that
   backs the list sort. Phase 2.1 adds `{ userId, category }`, `{ userId, tags }`,
   `{ userId, projectId }` and `{ userId, goalId }` for the dashboard filters.
-- **Tenancy in one place per document** — `userId` is on Goal, Project and HabitCompletion;
+- **Tenancy in one place per row** — `userId` is on Goal, Project and HabitCompletion;
   Milestone has none and reaches its owner through `goalId`. A second copy is a second thing
   to keep in step.
 - **Dates are stored as UTC `Date`.** Deadlines arrive as `YYYY-MM-DD` and are anchored at

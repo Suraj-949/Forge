@@ -110,9 +110,24 @@ const updateProject = asyncHandler(async (req, res) => {
     // probe for the existence of a goal they do not own.
     if (value.goalId) await assertOwnedGoal(value.goalId, req.user);
 
-    const update = await prisma.project.updateMany({ where: { id, userId: req.user }, data: prismaUpdateData(value) });
-    if (!update.count) throw badRequest('Project not found');
-    const project = await prisma.project.findUnique({ where: { id } });
+    if (value.goalId) {
+        const linkedTasks = await prisma.task.findMany({
+            where: { projectId: id },
+            select: { id: true, goalId: true, milestone: { select: { goalId: true } } },
+        });
+        const conflict = linkedTasks.some((task) =>
+            (task.goalId && task.goalId !== value.goalId) ||
+            (task.milestone && task.milestone.goalId !== value.goalId)
+        );
+        if (conflict) throw badRequest('Project goal cannot change while linked tasks belong to another goal');
+    }
+
+    const project = await prisma.$transaction(async (tx) => {
+        const update = await tx.project.updateMany({ where: { id, userId: req.user }, data: prismaUpdateData(value) });
+        if (!update.count) throw badRequest('Project not found');
+        if (value.goalId) await tx.task.updateMany({ where: { projectId: id, goalId: null }, data: { goalId: value.goalId } });
+        return tx.project.findUnique({ where: { id } });
+    });
 
     ok(res, 200, { message: 'Project updated successfully', project: toApiEntity(project) });
 });

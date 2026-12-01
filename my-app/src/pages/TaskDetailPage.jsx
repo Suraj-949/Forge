@@ -306,10 +306,18 @@ const TaskDetailPage = () => {
                                         to={`/projects/${task.projectId}`}
                                         className="block truncate font-medium text-primary hover:underline"
                                     >
-                                        Project
+                                        {task.project?.title ?? 'Project'}
                                     </Link>
                                 ) : (
                                     <p className="text-content-subtle">No project</p>
+                                )}
+
+                                {task.milestoneId ? (
+                                    <Link to={task.goalId ? `/goals/${task.goalId}` : '#'} className="block truncate font-medium text-primary hover:underline">
+                                        Milestone: {task.milestone?.title ?? 'Milestone'}
+                                    </Link>
+                                ) : (
+                                    <p className="text-content-subtle">No milestone</p>
                                 )}
 
                                 {task.goalId ? (
@@ -317,7 +325,7 @@ const TaskDetailPage = () => {
                                         to={`/goals/${task.goalId}`}
                                         className="block truncate font-medium text-primary hover:underline"
                                     >
-                                        Goal
+                                        {task.goal?.title ?? 'Goal'}
                                     </Link>
                                 ) : (
                                     <p className="text-content-subtle">No goal</p>

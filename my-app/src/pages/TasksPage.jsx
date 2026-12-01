@@ -260,6 +260,9 @@ const TasksPage = () => {
             category: draft.category,
             estimateMinutes: parseEstimate(draft.estimate),
             subtasks: draft.subtasks ?? [],
+            goalId: draft.goalId,
+            projectId: draft.projectId,
+            milestoneId: draft.milestoneId,
             // An omitted key means "leave unchanged" on a partial update, so clearing the
             // recurrence has to send null rather than nothing.
             recurrence: recurrence ?? null,

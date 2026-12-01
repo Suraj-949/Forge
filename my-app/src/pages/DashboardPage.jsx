@@ -122,13 +122,11 @@ const DashboardPage = () => {
 
     const todayFocusMinutes = useMemo(
         () => focusMinutesFor(todayKey),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [todayKey]
     )
 
     const weekFocusMinutes = useMemo(
         () => focusMinutesForDays(weekKeys),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [weekKeys]
     )
 
@@ -173,10 +171,7 @@ const DashboardPage = () => {
             // else they have already served their purpose in the progress bar.
             if (todayTab === 'finished') {
                 if (task.status !== 'completed') return false
-            } else if (todayTab === 'all') {
-
-            }
-            else if (task.status === 'completed') {
+            } else if (todayTab !== 'all' && task.status === 'completed') {
                 return false
             }
 

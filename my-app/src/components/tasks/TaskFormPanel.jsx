@@ -15,6 +15,8 @@ import {
 import { toDateInputValue, parseDateValue } from '../../utils/dates'
 import { formatEstimate } from '../../utils/taskAdapter'
 import { CalendarDays, Plus, Repeat, X } from 'lucide-react'
+import { useGoals, useMilestones } from '../../hooks/useGoals'
+import { useProjects } from '../../hooks/useProjects'
 
 const SEGMENT_BASE =
     'flex-1 rounded-control border px-1 py-1.5 text-[11px] font-semibold uppercase tracking-wide transition-colors duration-100'
@@ -77,8 +79,14 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             estimate: initialTask?.estimateMinutes ? formatEstimate(initialTask.estimateMinutes) : '',
             recurring: recurrence.preset,
             daysOfWeek: recurrence.daysOfWeek,
+            goalId: initialTask?.goalId ?? '',
+            projectId: initialTask?.projectId ?? '',
+            milestoneId: initialTask?.milestoneId ?? '',
         }
     })
+    const { goals } = useGoals()
+    const { projects } = useProjects()
+    const { data: milestones = [] } = useMilestones(form.goalId || null)
 
     // Subtasks arrive from the API as `{ title, completed }` and are created as plain
     // strings, so both are normalised to objects here — otherwise opening an existing task
@@ -95,6 +103,27 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
 
     const update = (key) => (event) =>
         setForm((current) => ({ ...current, [key]: event.target.value }))
+
+    const updateGoal = (event) => {
+        const goalId = event.target.value
+        const project = projects.find((item) => item._id === form.projectId)
+        setForm((current) => ({
+            ...current,
+            goalId,
+            milestoneId: '',
+            projectId: project?.goalId && project.goalId !== goalId ? '' : current.projectId,
+        }))
+    }
+
+    const updateProject = (event) => {
+        const projectId = event.target.value
+        const project = projects.find((item) => item._id === projectId)
+        setForm((current) => ({
+            ...current,
+            projectId,
+            ...(project?.goalId ? { goalId: project.goalId, milestoneId: '' } : {}),
+        }))
+    }
 
     const toggleDay = (day) =>
         setForm((current) => ({
@@ -151,6 +180,9 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             estimate: form.estimate,
             recurring: form.recurring,
             subtasks,
+            goalId: form.goalId || null,
+            projectId: form.projectId || null,
+            milestoneId: form.milestoneId || null,
         })
     }
 
@@ -198,6 +230,27 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                         className="w-full resize-y rounded-control border border-border bg-surface-input px-3 py-2 text-xs leading-relaxed text-content outline-none transition placeholder:text-content-subtle focus:border-primary focus:ring-2 focus:ring-primary-soft"
                     />
                 </Field>
+
+                <div className="grid grid-cols-2 gap-2">
+                    <Field label="Goal (optional)" htmlFor="ct-goal">
+                        <select id="ct-goal" value={form.goalId} onChange={updateGoal} className={selectClass}>
+                            <option value="">No goal</option>
+                            {goals.map((goal) => <option key={goal._id} value={goal._id}>{goal.title}</option>)}
+                        </select>
+                    </Field>
+                    <Field label="Project (optional)" htmlFor="ct-project">
+                        <select id="ct-project" value={form.projectId} onChange={updateProject} className={selectClass}>
+                            <option value="">No project</option>
+                            {projects.filter((project) => !form.goalId || !project.goalId || project.goalId === form.goalId).map((project) => <option key={project._id} value={project._id}>{project.title}</option>)}
+                        </select>
+                    </Field>
+                    <Field label="Milestone (optional)" htmlFor="ct-milestone">
+                        <select id="ct-milestone" value={form.milestoneId} onChange={update('milestoneId')} className={selectClass} disabled={!form.goalId}>
+                            <option value="">No milestone</option>
+                            {(milestones ?? []).map((milestone) => <option key={milestone._id} value={milestone._id}>{milestone.title}</option>)}
+                        </select>
+                    </Field>
+                </div>
 
                 {/* Category + deadline */}
                 <div className="grid grid-cols-2 gap-2">

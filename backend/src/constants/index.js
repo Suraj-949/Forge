@@ -35,6 +35,7 @@ const MAX_CATEGORY_LENGTH = 40;
  * (guiding principle 2, "derive, never store").
  */
 const GOAL_STATUSES = ['active', 'completed', 'abandoned'];
+const PROJECT_STATUSES = ['active', 'completed', 'on-hold'];
 
 // ---- Recurrence ----------------------------------------------------------
 
@@ -95,6 +96,7 @@ module.exports = {
     TASK_CATEGORIES,
     TASK_PRIORITIES,
     GOAL_STATUSES,
+    PROJECT_STATUSES,
     RECURRENCE_FREQUENCIES,
     RECURRENCE_WEEKDAYS,
     HABIT_CADENCES,

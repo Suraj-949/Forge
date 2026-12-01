@@ -13,11 +13,12 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import TaskRow from '../components/tasks/TaskRow'
 import { useGoal, useGoalActions, useMilestones, useMilestoneActions } from '../hooks/useGoals'
 import { useTasks, useTaskActions } from '../hooks/useTasks'
+import { useProjects } from '../hooks/useProjects'
 import { errorMessage } from '../hooks/useResource'
 import { GOAL_STATUS_LABELS, GOAL_STATUS_VARIANTS } from '../constants/goalMeta'
-import { toDateInputValue } from '../utils/dates'
+import { formatDateKey, toDateInputValue } from '../utils/dates'
 import { toViewTasks } from '../utils/taskAdapter'
-import { ArrowLeft, Trash2, Plus, ListTodo, Target } from 'lucide-react'
+import { ArrowLeft, Trash2, Plus, ListTodo, Target, Pencil } from 'lucide-react'
 
 /*
  * One goal, with the milestones that measure it and the tasks that serve it.
@@ -33,20 +34,25 @@ const GoalDetailPage = () => {
     const { remove } = useGoalActions()
 
     const { data: milestones, isLoading: milestonesLoading, refetch: refetchMilestones } = useMilestones(id)
-    const { create: createMilestone, toggle: toggleMilestone, remove: removeMilestone } = useMilestoneActions(refetch)
+    const { create: createMilestone, toggle: toggleMilestone, update: updateMilestone, remove: removeMilestone } = useMilestoneActions(refetch)
 
     const { data: taskData, isLoading: tasksLoading, refetch: refetchTasks, setData: setTasks } = useTasks(
-        { goalId: id, limit: 25 },
+        { goalId: id, limit: 100 },
         { enabled: Boolean(id) }
     )
     const { update: updateTask } = useTaskActions()
+    const { create: createTask } = useTaskActions()
+    const { projects } = useProjects({ goalId: id })
 
     const [notice, setNotice] = useState(null)
     const [newTitle, setNewTitle] = useState('')
+    const [newDescription, setNewDescription] = useState('')
     const [newDue, setNewDue] = useState('')
     const [adding, setAdding] = useState(false)
     const [pendingDelete, setPendingDelete] = useState(false)
     const [pendingMilestoneDelete, setPendingMilestoneDelete] = useState(null)
+    const [editingMilestone, setEditingMilestone] = useState(null)
+    const [quickTaskTitle, setQuickTaskTitle] = useState({})
 
     // Memoised so `toggleTask`'s dependency array is stable across renders — a fresh
     // `?? []` would be a new array every time and refire the callback. Mapped through
@@ -70,9 +76,11 @@ const GoalDetailPage = () => {
                 await createMilestone({
                     goalId: id,
                     title: newTitle.trim(),
+                    description: newDescription.trim(),
                     dueDate: newDue || null,
                 })
                 setNewTitle('')
+                setNewDescription('')
                 setNewDue('')
                 await refetchMilestones()
             } catch (err) {
@@ -81,7 +89,7 @@ const GoalDetailPage = () => {
                 setAdding(false)
             }
         },
-        [newTitle, newDue, id, createMilestone, refetchMilestones, showError]
+        [newTitle, newDescription, newDue, id, createMilestone, refetchMilestones, showError]
     )
 
     const toggleTask = useCallback(
@@ -101,16 +109,31 @@ const GoalDetailPage = () => {
 
             try {
                 await updateTask(current.id, { status: next })
-                await refetchTasks()
+                await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
             } catch (err) {
-                await refetchTasks()
+                await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
                 showError(err, 'Could not save that change')
             }
         },
-        [tasks, updateTask, refetchTasks, setTasks, showError]
+        [tasks, updateTask, refetchTasks, refetchMilestones, refetch, setTasks, showError]
     )
 
     const percent = goal?.progress?.percent ?? 0
+
+    const createMilestoneTask = async (event, milestone) => {
+        event.preventDefault()
+        const title = (quickTaskTitle[milestone._id] ?? '').trim()
+        if (!title) return
+        try {
+            const now = new Date()
+            now.setHours(12, 0, 0, 0)
+            await createTask({ title, deadline: now.toISOString(), category: 'personal', priority: 'medium', goalId: id, milestoneId: milestone._id })
+            setQuickTaskTitle((current) => ({ ...current, [milestone._id]: '' }))
+            await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
+        } catch (err) {
+            showError(err, 'Could not create the milestone task')
+        }
+    }
 
     return (
         <AppShell>
@@ -180,6 +203,12 @@ const GoalDetailPage = () => {
                                 label={`${goal.progress?.completed ?? 0} of ${goal.progress?.total ?? 0} milestones`}
                             />
                         </div>
+                        {goal.progress?.nextMilestone && (
+                            <p className="mt-2 text-xs text-content-muted">
+                                Next milestone: <span className="font-semibold text-content">{goal.progress.nextMilestone.title}</span>
+                                {goal.progress.nextMilestone.dueDate ? ` · due ${toDateInputValue(goal.progress.nextMilestone.dueDate)}` : ''}
+                            </p>
+                        )}
                     </section>
 
                     <div className="grid gap-3 xl:grid-cols-2">
@@ -188,20 +217,31 @@ const GoalDetailPage = () => {
                             <div className="flex items-center gap-2 border-b border-border bg-surface-raised px-3 py-2">
                                 <h2 className="label-xs">Milestones</h2>
                                 <span className="ml-auto text-[11px] tabular-nums text-content-subtle">
-                                    {milestoneList.filter((milestone) => milestone.completedAt).length}/
+                                    {milestoneList.filter((milestone) => milestone.isComplete).length}/
                                     {milestoneList.length}
                                 </span>
                             </div>
 
                             {/* Add form */}
-                            <form onSubmit={addMilestone} className="flex items-center gap-2 border-b border-border px-3 py-2">
+                            <form onSubmit={addMilestone} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border px-3 py-2">
                                 <Input
                                     size="sm"
                                     value={newTitle}
                                     onChange={(event) => setNewTitle(event.target.value)}
                                     placeholder="Add a milestone"
                                     aria-label="Milestone title"
-                                    className="flex-1"
+                                    className="min-w-0"
+                                />
+                                <Button variant="primary" size="sm" type="submit" disabled={adding || !newTitle.trim()}>
+                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.4} /> Add
+                                </Button>
+                                <textarea
+                                    value={newDescription}
+                                    onChange={(event) => setNewDescription(event.target.value)}
+                                    placeholder="What does this checkpoint mean? (optional)"
+                                    aria-label="Milestone description"
+                                    rows={2}
+                                    className="w-full rounded-control border border-border bg-surface-input px-2 py-1.5 text-xs text-content sm:col-span-2"
                                 />
                                 <Input
                                     type="date"
@@ -209,12 +249,8 @@ const GoalDetailPage = () => {
                                     value={newDue}
                                     onChange={(event) => setNewDue(event.target.value)}
                                     aria-label="Milestone due date"
-                                    className="w-32"
+                                    className="w-full"
                                 />
-                                <Button variant="primary" size="sm" type="submit" disabled={adding || !newTitle.trim()}>
-                                    <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                                    Add
-                                </Button>
                             </form>
 
                             {milestonesLoading ? (
@@ -226,45 +262,56 @@ const GoalDetailPage = () => {
                             ) : (
                                 <ul className="divide-y divide-border">
                                     {milestoneList.map((milestone) => (
-                                        <li key={milestone._id} className="flex items-center gap-2.5 px-3 py-2.5">
-                                            <Checkbox
-                                                checked={milestone.completedAt != null}
-                                                onChange={async () => {
-                                                    try {
-                                                        await toggleMilestone(milestone)
-                                                        // The goal refetches inside the hook, but the milestone
-                                                        // list is its own resource and would otherwise keep
-                                                        // showing the old tick state.
-                                                        await refetchMilestones()
-                                                    } catch (err) {
-                                                        showError(err, 'Could not save the milestone')
-                                                    }
-                                                }}
-                                                aria-label={`Mark "${milestone.title}" as ${milestone.completedAt ? 'incomplete' : 'complete'}`}
-                                            />
-
-                                            <span
-                                                className={`min-w-0 flex-1 truncate text-sm ${
-                                                    milestone.completedAt ? 'text-content-subtle line-through' : 'text-content'
-                                                }`}
-                                            >
-                                                {milestone.title}
-                                            </span>
-
-                                            {milestone.dueDate && (
-                                                <span className="shrink-0 text-[11px] text-content-subtle">
-                                                    {toDateInputValue(milestone.dueDate)}
+                                        <li key={milestone._id} className="border-b border-border px-3 py-2.5">
+                                            <div className="flex items-center gap-2.5">
+                                                <Checkbox
+                                                    checked={Boolean(milestone.isComplete)}
+                                                    disabled={(milestone.taskProgress?.total ?? 0) > 0}
+                                                    onChange={async () => {
+                                                        try { await toggleMilestone(milestone); await refetchMilestones() }
+                                                        catch (err) { showError(err, 'Could not save the milestone') }
+                                                    }}
+                                                    aria-label={`Mark "${milestone.title}" as ${milestone.isComplete ? 'incomplete' : 'complete'}`}
+                                                />
+                                                <span className={`min-w-0 flex-1 truncate text-sm ${milestone.isComplete ? 'text-content-subtle line-through' : 'text-content'}`}>
+                                                    {milestone.title}
                                                 </span>
+                                                <span className="shrink-0 text-[10px] text-content-subtle">
+                                                    {milestone.taskProgress?.total ? `${milestone.taskProgress.completed}/${milestone.taskProgress.total} · ${milestone.taskProgress.total - milestone.taskProgress.completed} left` : 'Manual'}
+                                                </span>
+                                                {milestone.dueDate && <span className="shrink-0 text-[11px] text-content-subtle">{toDateInputValue(milestone.dueDate)}</span>}
+                                                {milestone.dueDate && !milestone.isComplete && toDateInputValue(milestone.dueDate) < formatDateKey(new Date()) && <span className="shrink-0 text-[10px] font-semibold text-danger">Overdue</span>}
+                                                <button type="button" aria-label="Edit milestone" onClick={() => setEditingMilestone(editingMilestone?._id === milestone._id ? null : milestone)} className="shrink-0 rounded-control p-1 text-content-subtle hover:bg-surface-overlay hover:text-content">
+                                                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                                </button>
+                                                <button type="button" aria-label="Delete milestone" onClick={() => setPendingMilestoneDelete(milestone)} className="shrink-0 rounded-control p-1 text-content-subtle hover:bg-danger-soft hover:text-danger">
+                                                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                                </button>
+                                            </div>
+                                            {milestone.description && <p className="mt-1 pl-8 text-xs text-content-muted">{milestone.description}</p>}
+                                            {editingMilestone?._id === milestone._id && (
+                                                <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={async (event) => {
+                                                    event.preventDefault()
+                                                    const data = new FormData(event.currentTarget)
+                                                    try {
+                                                        await updateMilestone(milestone._id, { title: data.get('title'), description: data.get('description'), dueDate: data.get('dueDate') || null })
+                                                        setEditingMilestone(null)
+                                                        await refetchMilestones()
+                                                    } catch (err) { showError(err, 'Could not update the milestone') }
+                                                }}>
+                                                    <Input name="title" size="sm" defaultValue={milestone.title} aria-label="Milestone title" required />
+                                                    <Input name="dueDate" type="date" size="sm" defaultValue={toDateInputValue(milestone.dueDate)} aria-label="Milestone due date" />
+                                                    <textarea name="description" defaultValue={milestone.description ?? ''} rows={2} placeholder="Checkpoint details" className="w-full rounded-control border border-border bg-surface-input px-2 py-1.5 text-xs text-content sm:col-span-2" />
+                                                    <div className="flex gap-2 sm:col-span-2"><Button type="submit" size="sm" variant="primary">Save</Button><Button type="button" size="sm" variant="subtle" onClick={() => setEditingMilestone(null)}>Cancel</Button></div>
+                                                </form>
                                             )}
-
-                                            <button
-                                                type="button"
-                                                aria-label="Delete milestone"
-                                                onClick={() => setPendingMilestoneDelete(milestone)}
-                                                className="shrink-0 rounded-control p-1 text-content-subtle transition hover:bg-danger-soft hover:text-danger"
-                                            >
-                                                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                                            </button>
+                                            {tasks.filter((task) => task.milestoneId === milestone._id).map((task) => (
+                                                <Link key={task.id} to={`/tasks/${task.id}`} className="mt-1 block truncate pl-8 text-xs text-primary hover:underline">{task.title} · {task.status}</Link>
+                                            ))}
+                                            <form onSubmit={(event) => createMilestoneTask(event, milestone)} className="mt-2 flex gap-2 pl-8">
+                                                <Input size="sm" value={quickTaskTitle[milestone._id] ?? ''} onChange={(event) => setQuickTaskTitle((current) => ({ ...current, [milestone._id]: event.target.value }))} placeholder="Add an actionable task" aria-label={`New task for ${milestone.title}`} className="flex-1" />
+                                                <Button size="sm" type="submit" variant="subtle" disabled={!(quickTaskTitle[milestone._id] ?? '').trim()}><Plus className="h-3.5 w-3.5" /> Task</Button>
+                                            </form>
                                         </li>
                                     ))}
                                 </ul>
@@ -290,6 +337,14 @@ const GoalDetailPage = () => {
                             )}
                         </section>
                     </div>
+                    <section className="overflow-hidden rounded-card border border-border bg-surface">
+                        <div className="border-b border-border bg-surface-raised px-3 py-2"><h2 className="label-xs">Associated projects</h2></div>
+                        {projects.length ? projects.map((project) => (
+                            <Link key={project._id} to={`/projects/${project._id}`} className="flex items-center justify-between border-b border-border px-3 py-2 text-sm hover:bg-surface-overlay">
+                                <span>{project.title}</span><span className="text-xs text-content-subtle">{project.status} · {project.openTaskCount ?? 0} open tasks</span>
+                            </Link>
+                        )) : <p className="px-3 py-6 text-center text-sm text-content-subtle">No projects are linked to this goal.</p>}
+                    </section>
                 </div>
             )}
 

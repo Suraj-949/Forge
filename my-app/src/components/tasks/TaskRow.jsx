@@ -63,6 +63,10 @@ const TaskRow = ({ task, onToggle, onStartFocus, onEdit, onDelete, canMutate = t
                         {task.estimate}
                     </span>
 
+                    {task.goal && <Link to={`/goals/${task.goal._id}`} className="truncate text-primary hover:underline">Goal: {task.goal.title}</Link>}
+                    {task.project && <Link to={`/projects/${task.project._id}`} className="truncate text-primary hover:underline">Project: {task.project.title}</Link>}
+                    {task.milestone && <span className="truncate">Milestone: {task.milestone.title}</span>}
+
                     {focusing && !completed && (
                         <button
                             type="button"

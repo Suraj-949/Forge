@@ -154,7 +154,7 @@ existed, invalid statuses could reach the database and vanish from every aggrega
 | R-HAB-2 | Habits | A habit with cadence "3× per week" is not broken by a missed Monday | ✅ 2.1 | ✅ 2.2 — consequence of R-HAB-1's scheduled-occurrence walk |
 | R-FOCUS-10 | Focus | A focus session with no task link still counts toward total time but not toward task effort | ⬜ later | ⬜ later |
 | R-RANK-1 | Scoring ⬜ | Rank is 1 + count of strictly higher scores. Ties share a rank | ⬜ later | ⬜ later |
-| R-GOAL-1 | Goals | A goal's progress is the percentage of its milestones completed, not its tasks | ✅ 2.1 | ✅ 2.2 — `goal.service.js` `progressFor` / `progressForMany` |
+| R-GOAL-1 | Goals | A goal's progress is completed milestones / all milestones; milestones with tasks derive completion from those tasks, otherwise completion is manual | ✅ | `goal.service.js` derives milestone and goal progress from PostgreSQL rows |
 | R-ENTITLE-1 | Billing ⬜ | Plan limits are enforced server-side. The client hides features but never gates them | ⬜ later | ⬜ later |
 
 **"Schema" means the storage exists and is enforced by the database. "Behaviour" means a
@@ -185,7 +185,8 @@ so a hand-written copy reintroduced anywhere fails the suite.
 | Field | Shape | Why |
 |---|---|---|
 | `projectId` | UUID → Project, optional | No meaningful default; guessing one would file a task under the wrong project |
-| `goalId` | UUID → Goal, optional | Denormalised — a Project already knows its Goal, but "everything under this goal" should stay one indexed query instead of a two-hop lookup |
+| `goalId` | UUID → Goal, optional | Direct optional association; inferred from the selected Milestone or Goal-linked Project when omitted |
+| `milestoneId` | UUID → Milestone, optional | Milestone task link; the milestone's Goal must match the Task's Goal |
 | `recurrence` | Subdocument, absent when not repeating | No `never` sentinel, so "is this recurring" is a presence check and cannot be contradicted |
 | `actualMinutes` | Integer `0…43200` | Logged time accumulates across sessions, so it is not capped at the estimate's 1440 |
 | `notes` | String ≤ 2000 | Working notes, kept separate from `description` (the brief) |
@@ -199,8 +200,9 @@ would be asserting something false.
 
 **R-GOAL-1 has no counterpart field anywhere.** A Goal has no `progress`, no `completedCount`
 and no `totalCount`; `Prisma schema` asserts the path does not exist. Progress
-is `completedMilestones ÷ totalMilestones`, computed on read. A stored number is a second
-source of truth free to disagree with the milestones it was derived from, and nothing in
+is completed milestones ÷ all milestones, computed on read. A milestone with tasks is
+complete when all its tasks are complete; a milestone without tasks uses its manual
+`completedAt` state. A stored number is a second source of truth free to disagree, and nothing in
 the schema would stop it.
 
 The same reasoning gives HabitCompletion its own collection rather than a counter or a
