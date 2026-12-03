@@ -183,4 +183,3 @@ const Filters = ({
 }
 
 export default Filters
-export { TABS, SELECT_CLASS }

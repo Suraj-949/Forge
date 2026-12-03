@@ -1,14 +1,16 @@
-﻿import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
 import axiosInstance from '../axiosInstance'
 
 const Register = () => {
     const navigate = useNavigate()
+    const location = useLocation()
+    const [searchParams] = useSearchParams()
     const { login } = useAuth()
-    const [isLoginMode, setIsLoginMode] = useState(false)
+    const [isLoginMode, setIsLoginMode] = useState(() => location.pathname === '/login' || searchParams.get('mode') === 'login')
     const [showPassword, setShowPassword] = useState(false)
     const [formData, setFormData] = useState({
         username: '',

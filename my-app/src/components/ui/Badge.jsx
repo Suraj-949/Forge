@@ -27,4 +27,3 @@ const Badge = ({ variant = 'neutral', children, className = '', square = false }
 }
 
 export default Badge
-export { VARIANT_CLASSES }

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Register from './components/Register'
+import LandingPage from './pages/LandingPage'
 import AuthProvider from './AuthProvider'
 import PrivateRoute from './PrivateRoute'
 import { ThemeProvider } from './ThemeProvider'
@@ -29,8 +30,10 @@ function App() {
         <ThemeProvider>
           <AuthProvider>
             <Routes>
-                {/* The auth screen. Everything below is behind PrivateRoute. */}
-                <Route path="/" element={<Register />} />
+                {/* Public marketing page and existing sign-up/login flow. */}
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/signup" element={<Register />} />
+                <Route path="/login" element={<Register />} />
 
                 <Route path="/dashboard" element={guarded(<DashboardPage />)} />
 

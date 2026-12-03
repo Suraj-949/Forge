@@ -3,21 +3,7 @@ import Checkbox from '../ui/Checkbox'
 import { CATEGORY_LABELS, STATUS_LABELS, STATUS_DOT } from '../../constants/taskMeta'
 import { Link } from 'react-router-dom'
 import { Timer, Play, Check, Pencil, Trash2 } from 'lucide-react'
-
-// The final 84px column is the actions cell. It was named in the header (COLUMNS ends with
-// an "Actions" label) but never given a width or a renderer, so the grid simply had no
-// room for the controls the design called for.
-const GRID =
-    'grid grid-cols-[28px_minmax(0,1fr)_84px_112px_128px_84px] items-center gap-3'
-
-// Column headings mirror GRID above; kept in one place so they can never drift.
-const COLUMNS = [
-    { key: 'check', label: '', className: 'justify-self-center' },
-    { key: 'task', label: 'Task & Context', className: '' },
-    { key: 'priority', label: 'Priority', className: '' },
-    { key: 'status', label: 'Status', className: '' },
-    { key: 'due', label: 'Due Date', className: '' },
-]
+import { GRID } from './taskLayout'
 
 const TaskRow = ({ task, onToggle, onStartFocus, onEdit, onDelete, canMutate = true }) => {
     const completed = task.status === 'completed'
@@ -143,4 +129,3 @@ const TaskRow = ({ task, onToggle, onStartFocus, onEdit, onDelete, canMutate = t
 }
 
 export default TaskRow
-export { COLUMNS, GRID }

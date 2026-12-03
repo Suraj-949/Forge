@@ -38,4 +38,3 @@ const Button = ({
 }
 
 export default Button
-export { BASE, VARIANTS, SIZES }

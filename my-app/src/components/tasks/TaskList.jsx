@@ -1,4 +1,5 @@
-import TaskRow, { GRID, COLUMNS } from './TaskRow'
+import TaskRow from './TaskRow'
+import { GRID, COLUMNS } from './taskLayout'
 import { CATEGORY_LABELS } from '../../constants/taskMeta'
 import { Check, Gauge, Pencil, Trash2 } from 'lucide-react'
 
