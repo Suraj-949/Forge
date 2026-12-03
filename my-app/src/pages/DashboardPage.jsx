@@ -9,6 +9,7 @@ import MetricCard from '../components/dashboard/MetricCard'
 import WeeklyProductivityChart from '../components/dashboard/WeeklyProductivityChart'
 import ProductivityInsight from '../components/dashboard/ProductivityInsight'
 import ActiveGoals from '../components/dashboard/ActiveGoals'
+import UpcomingMilestones from '../components/dashboard/UpcomingMilestones'
 import TodayTaskRow from '../components/dashboard/TodayTaskRow'
 import LoadingRow from '../components/ui/LoadingRow'
 import EmptyState from '../components/ui/EmptyState'
@@ -29,6 +30,13 @@ const TODAY_TABS = [
     { id: 'finished', label: 'Finished' },
 ]
 
+// A completed overdue task contributes to today's completion count only on its completion
+// day. The Finished tab uses a separate query for tasks completed and due today.
+const finishedOn = (task, dayKey) =>
+    task.status === 'completed' &&
+    Boolean(task.completedAt) &&
+    formatDateKey(task.completedAt) === dayKey
+
 /*
  * Forge dashboard — the execution console.
  *
@@ -37,10 +45,11 @@ const TODAY_TABS = [
  * streak and stats endpoints, active goals, and the local focus log the timer writes.
  * There is no seeded or placeholder figure anywhere on this page.
  *
- * Two bounded task queries rather than one: the "due window" list drives progress,
+ * Bounded task queries: the "due window" list drives progress,
  * notifications, toggling and the focus picker; the "recently completed" list drives the
- * weekly chart and the completion trend. Completed tasks with future deadlines would be
- * invisible to a deadline-windowed query alone.
+ * weekly chart and the completion trend; a third query supplies completed tasks due today
+ * for the Finished tab. Completed tasks with future deadlines would be invisible to a
+ * deadline-windowed query alone.
  */
 const DashboardPage = () => {
     const navigate = useNavigate()
@@ -61,9 +70,14 @@ const DashboardPage = () => {
         () => ({ status: 'completed', limit: 100 }),
         []
     )
+    const finishedTodayQuery = useMemo(
+        () => ({ status: 'completed', from: todayKey, to: todayKey, limit: 100 }),
+        [todayKey]
+    )
 
     const due = useTasks(dueQuery)
     const completedRecent = useTasks(completedQuery)
+    const finishedToday = useTasks(finishedTodayQuery)
     const {
         isLoading: statsLoading,
         refetch: refetchStats,
@@ -81,10 +95,20 @@ const DashboardPage = () => {
     const [taskSearch, setTaskSearch] = useState('')
     const [todayTab, setTodayTab] = useState('all')
 
-    const tasks = useMemo(() => due.data?.tasks ?? [], [due.data])
+    const tasks = useMemo(
+        () =>
+            (due.data?.tasks ?? []).filter(
+                (task) => task.status !== 'completed' || finishedOn(task, todayKey)
+            ),
+        [due.data, todayKey]
+    )
     const completedTasks = useMemo(
         () => completedRecent.data?.tasks ?? [],
         [completedRecent.data]
+    )
+    const finishedTodayTasks = useMemo(
+        () => finishedToday.data?.tasks ?? [],
+        [finishedToday.data]
     )
 
     /* ---- derived counts ---- */
@@ -166,12 +190,13 @@ const DashboardPage = () => {
     const visibleTasks = useMemo(() => {
         const query = taskSearch.trim().toLowerCase()
 
-        return tasks.filter((task) => {
-            // The Finished tab is the only one that keeps completed rows; everywhere
-            // else they have already served their purpose in the progress bar.
-            if (todayTab === 'finished') {
-                if (task.status !== 'completed') return false
-            } else if (todayTab !== 'all' && task.status === 'completed') {
+        const sourceTasks = todayTab === 'finished' ? finishedTodayTasks : tasks
+
+        return sourceTasks.filter((task) => {
+            // Finished is the only tab that lists completed rows. All, High Priority,
+            // and In Progress are the work still left for today.
+            if (todayTab === 'finished' && task.status !== 'completed') return false
+            if (todayTab !== 'finished' && task.status === 'completed') {
                 return false
             }
 
@@ -187,16 +212,16 @@ const DashboardPage = () => {
 
             return true
         })
-    }, [tasks, taskSearch, todayTab])
+    }, [tasks, finishedTodayTasks, taskSearch, todayTab])
 
     const visibleCounts = useMemo(
         () => ({
             all: activeTasks.length,
             high: activeTasks.filter((task) => task.priority === 'high').length,
             'in-progress': activeTasks.filter((task) => task.status === 'in-progress').length,
-            finished: windowCounts.completed,
+            finished: finishedTodayTasks.length,
         }),
-        [activeTasks, windowCounts.completed]
+        [activeTasks, finishedTodayTasks.length]
     )
 
     /* ---- mutations ---- */
@@ -209,11 +234,12 @@ const DashboardPage = () => {
             await Promise.all([
                 due.refetch(),
                 completedRecent.refetch(),
+                finishedToday.refetch(),
                 refetchStats(),
                 refetchStreak(),
             ])
         },
-        [due, completedRecent, refetchStats, refetchStreak]
+        [due, completedRecent, finishedToday, refetchStats, refetchStreak]
     )
 
     const toggle = useCallback(
@@ -225,7 +251,18 @@ const DashboardPage = () => {
             due.setData((state) => ({
                 ...state,
                 tasks: (state?.tasks ?? []).map((row) =>
-                    row.id === task.id ? { ...row, status: next } : row
+                    row.id === task.id
+                        ? {
+                              ...row,
+                              status: next,
+                              // Stamp the day on the first completion so the row stays in
+                              // today's finished set until the refetch returns the server stamp.
+                              completedAt:
+                                  next === 'completed'
+                                      ? (row.completedAt ?? new Date().toISOString())
+                                      : row.completedAt,
+                          }
+                        : row
                 ),
             }))
 
@@ -242,8 +279,14 @@ const DashboardPage = () => {
         [update, due, refreshAll]
     )
 
-    const loading = due.isLoading && !due.data
-    const emptyWindow = !due.isLoading && windowCounts.total === 0
+    const loading = todayTab === 'finished'
+        ? finishedToday.isLoading && !finishedToday.data
+        : due.isLoading && !due.data
+    // All, with no search, is the day's own list. An empty result there means nothing
+    // is still due — not that a High Priority, In Progress, Finished, or search filter
+    // failed to match.
+    const nothingDueToday =
+        !loading && todayTab === 'all' && !taskSearch.trim() && visibleTasks.length === 0
 
     return (
         <AppShell>
@@ -317,7 +360,7 @@ const DashboardPage = () => {
                     <div className="space-y-3 xl:col-span-2">
                         <section
                             aria-label="Today's tasks"
-                            className="rounded-card border border-border bg-surface"
+                            className="flex h-[360px] min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface"
                         >
                             <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
                                 <h2 className="text-sm font-semibold text-content">
@@ -360,54 +403,55 @@ const DashboardPage = () => {
                                 })}
                             </div>
 
-                            {loading ? (
-                                <LoadingRow label="Loading today's tasks…" className="m-4" />
-                            ) : emptyWindow ? (
-                                <div className="px-4 py-8">
-                                    <EmptyState
-                                        title="Nothing due today"
-                                        body="No task has a deadline on or before today. Capture the next one here or plan ahead on the tasks page."
-                                    />
-                                </div>
-                            ) : visibleTasks.length === 0 ? (
-                                <div className="px-4 py-8 text-center">
-                                    <p className="text-xs text-content-subtle">
-                                        No tasks match this filter.
-                                    </p>
-                                    <Button
-                                        size="sm"
-                                        onClick={() => {
-                                            setTodayTab('all')
-                                            setTaskSearch('')
-                                        }}
-                                        className="mt-2"
-                                    >
-                                        Clear filters
-                                    </Button>
-                                </div>
-                            ) : (
-                                <ul className="px-4">
-                                    {visibleTasks.map((task) => (
-                                        <TodayTaskRow
-                                            key={task.id}
-                                            task={task}
-                                            onToggle={toggle}
+                            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                                {loading ? (
+                                    <div className="flex h-full items-center justify-center">
+                                        <LoadingRow label="Loading today's tasks…" />
+                                    </div>
+                                ) : nothingDueToday ? (
+                                    <div className="flex h-full items-center justify-center px-4 py-4">
+                                        <EmptyState
+                                            title="Nothing due today"
+                                            body="No open task has a deadline on or before today. Anything you finished today is on the Finished tab."
                                         />
-                                    ))}
-                                </ul>
-                            )}
+                                    </div>
+                                ) : visibleTasks.length === 0 ? (
+                                    <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+                                        <p className="text-xs text-content-subtle">
+                                            {todayTab === 'finished' ? 'No completed tasks are due today.' : 'No tasks match this filter.'}
+                                        </p>
+                                        <Button
+                                            size="sm"
+                                            onClick={() => {
+                                                setTodayTab('all')
+                                                setTaskSearch('')
+                                            }}
+                                            className="mt-2"
+                                        >
+                                            Clear filters
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <ul className="px-4">
+                                        {visibleTasks.map((task) => (
+                                            <TodayTaskRow key={task.id} task={task} onToggle={toggle} />
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
                         </section>
 
                         <ActiveGoals goals={goals} />
                     </div>
 
-                    <div className="space-y-3">
+                    <div className="space-y-3 xl:flex xl:h-full xl:min-h-0 xl:flex-col xl:gap-3 xl:space-y-0">
 
                         <WeeklyProductivityChart week={weekData} />
                         <ProductivityInsight
                             bestDay={bestDay?.day ?? null}
                             bestDayCount={bestDay?.completed ?? 0}
                         />
+                        <UpcomingMilestones goals={goals} className="xl:h-auto xl:min-h-[124px] xl:flex-1" />
                     </div>
                 </div>
             </div>

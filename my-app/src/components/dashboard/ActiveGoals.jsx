@@ -32,7 +32,7 @@ const ActiveGoals = ({ goals = [] }) => {
     return (
         <section
             aria-label="Active goals"
-            className="rounded-card border border-border bg-surface px-4 py-3.5"
+            className="flex h-[178px] min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface px-4 py-3.5"
         >
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -54,13 +54,14 @@ const ActiveGoals = ({ goals = [] }) => {
                 </Link>
             </div>
 
-            {goals.length === 0 ? (
-                <p className="mt-3 text-xs text-content-subtle">
-                    No active goals — create one on the Goals page to track milestone progress here.
-                </p>
-            ) : (
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                    {goals.slice(0, 4).map((goal) => {
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                {goals.length === 0 ? (
+                    <p className="text-xs text-content-subtle">
+                        No active goals — create one on the Goals page to track milestone progress here.
+                    </p>
+                ) : (
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                        {goals.slice(0, 4).map((goal) => {
                         const percent = Math.max(0, Math.min(100, goal.progress?.percent ?? 0))
                         const left = daysLeft(goal.targetDate)
 
@@ -111,9 +112,10 @@ const ActiveGoals = ({ goals = [] }) => {
                                 </div>
                             </Link>
                         )
-                    })}
-                </div>
-            )}
+                        })}
+                    </div>
+                )}
+            </div>
         </section>
     )
 }

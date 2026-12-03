@@ -80,7 +80,6 @@ my-app/
     │   ├── PlannerPage.jsx
     │   ├── CalendarPage.jsx
     │   ├── FocusPage.jsx
-    │   ├── AnalyticsPage.jsx
     │   └── NotFound.jsx
     │
     ├── components/
@@ -185,7 +184,7 @@ gates routing.
 /planner             PrivateRoute → PlannerPage
 /calendar            PrivateRoute → CalendarPage
 /focus               PrivateRoute → FocusPage
-/analytics           PrivateRoute → AnalyticsPage
+/analytics           redirect → /dashboard (page removed)
 /create-task         redirect → /tasks     (legacy bookmark)
 /timer               redirect → /focus     (legacy bookmark)
 *                    NotFound

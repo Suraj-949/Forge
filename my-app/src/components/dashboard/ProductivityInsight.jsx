@@ -41,7 +41,7 @@ const ProductivityInsight = ({ bestDay, bestDayCount }) => {
                         to="/planner"
                         className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition hover:underline"
                     >
-                        View detailed analytics
+                        Open planner
                         <ArrowRight className="h-3 w-3" strokeWidth={2} />
                     </Link>
                 </div>

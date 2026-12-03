@@ -86,7 +86,7 @@ to watch for, not because it still exists.
 |---|---|---|
 | Streak | Server — `/api/tasks/streak`, derived from `Task.completedAt` | The localStorage counter (`updateStreak.js`) and the timer route that carried it were deleted |
 | Reminder labels | Client — `utils/dates.js` `getReminder` | Same `formatDateKey` the planner and calendar bucket with, so no view can disagree about "today" |
-| Completion rate | Server — `/api/tasks/stats`, window-scoped | Lifetime dilution is gone; the analytics page picks the window explicitly |
+| Completion rate | Server — `/api/tasks/stats`, window-scoped | Callers can request a date window or lifetime totals |
 | Pomodoro state | Client — `localStorage` with an absolute end time | Survives reload; recording sessions server-side is Phase 3.1 |
 | Enum option lists | `constants/*.js`, one module per entity | Hand-maintained mirrors of `backend/src/constants/index.js` — still a copy, but one per domain rather than per JSX file |
 | Form validation | Server — `entityValidation.js`, whitelist-based | The client shapes the request; the server is the only validator |
@@ -101,5 +101,4 @@ to watch for, not because it still exists.
 | No frontend tests | Correctness is guarded by lint and a build check only; `utils/dates.js` is the first thing worth covering |
 | Board (kanban) view | Removed rather than left as a dead switch; may return as a real page |
 | Time tracking against a task | `actualMinutes` exists on the model and renders on the detail page, but nothing writes it — Phase 3.1 |
-| Completion series | `stats.service.js` computes per-day counts but no route exposes them, so the analytics page shows aggregates only |
-| Project/goal picker on the task form | The form sets `context`; `projectId` and `goalId` are linked from the project and goal detail pages |
+| Completion series | `stats.service.js` computes per-day counts, but no route exposes them |

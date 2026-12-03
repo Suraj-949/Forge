@@ -16,7 +16,6 @@ import HabitsPage from './pages/HabitsPage'
 import PlannerPage from './pages/PlannerPage'
 import CalendarPage from './pages/CalendarPage'
 import FocusPage from './pages/FocusPage'
-import AnalyticsPage from './pages/AnalyticsPage'
 import NotFound from './pages/NotFound'
 
 // One guard, applied per route, so a new page cannot be added without one by forgetting
@@ -48,8 +47,7 @@ function App() {
                 <Route path="/planner" element={guarded(<PlannerPage />)} />
                 <Route path="/calendar" element={guarded(<CalendarPage />)} />
                 <Route path="/focus" element={guarded(<FocusPage />)} />
-                <Route path="/analytics" element={guarded(<AnalyticsPage />)} />
-
+                <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
                 {/*
                  * Legacy URLs from the pre-shell build. The create flow now lives in the
                  * tasks page's panel and the timer is a page of its own, so these redirect

@@ -14,7 +14,6 @@ export const PRIMARY_NAV = [
     { id: 'calendar', label: 'Calendar', to: '/calendar' },
     { id: 'focus', label: 'Focus', to: '/focus' },
     { id: 'habits', label: 'Habits', to: '/habits' },
-    { id: 'analytics', label: 'Analytics', to: '/analytics' },
 ]
 
 export const SECONDARY_NAV = [
@@ -37,7 +36,6 @@ export const PAGE_TITLES = {
     '/calendar': { title: 'Calendar', subtitle: 'Deadlines across the month.' },
     '/focus': { title: 'Focus', subtitle: 'One task, twenty-five minutes.' },
     '/habits': { title: 'Habits', subtitle: 'Repetition, tracked honestly.' },
-    '/analytics': { title: 'Analytics', subtitle: 'Where the time actually went.' },
 }
 
 export const PAGE_TITLES_DYNAMIC = [

@@ -171,7 +171,6 @@ planner/
         │   ├── PlannerPage.jsx   # Mon–Sun week grid
         │   ├── CalendarPage.jsx  # Month grid + selected-day drawer
         │   ├── FocusPage.jsx     # Pomodoro timer (survives reload)
-        │   ├── AnalyticsPage.jsx # Windowed aggregates + status mix
         │   └── NotFound.jsx
         ├── components/
         │   ├── layout/           # AppShell, Sidebar, Header
@@ -571,7 +570,7 @@ tasks themselves.
 | `/planner` | `PrivateRoute` | `PlannerPage` |
 | `/calendar` | `PrivateRoute` | `CalendarPage` |
 | `/focus` | `PrivateRoute` | `FocusPage` |
-| `/analytics` | `PrivateRoute` | `AnalyticsPage` |
+| `/analytics` | none | Redirects to `/dashboard` (analytics page removed) |
 | `/create-task` | none | redirect → `/tasks` (legacy bookmark) |
 | `/timer` | none | redirect → `/focus` (legacy bookmark) |
 | `*` | none | NotFound |

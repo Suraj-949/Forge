@@ -9,7 +9,6 @@ import {
     CalendarDays,
     Timer,
     Repeat,
-    BarChart3,
     Settings,
     LifeBuoy,
     Search,
@@ -26,7 +25,6 @@ const NAV_ICONS = {
     calendar: CalendarDays,
     focus: Timer,
     habits: Repeat,
-    analytics: BarChart3,
     settings: Settings,
     help: LifeBuoy,
 }
