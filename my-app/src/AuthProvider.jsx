@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthContext from './context/AuthContext';
-import axiosInstance, { ACCESS_TOKEN_KEY } from './axiosInstance';
+import axiosInstance, { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT } from './axiosInstance';
 import { isTokenExpired } from './utils/jwt';
 
 /*
@@ -13,12 +13,7 @@ const hasStoredSession = () => {
 
     if (!token) return false;
 
-    if (isTokenExpired(token)) {
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        return false;
-    }
-
-    return true;
+    return !isTokenExpired(token);
 };
 
 /*
@@ -28,20 +23,81 @@ const hasStoredSession = () => {
  */
 const AuthProvider = ({ children }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(hasStoredSession);
+    const [isInitializing, setIsInitializing] = useState(() => !hasStoredSession());
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const sessionRevision = useRef(0);
+
+    useEffect(() => {
+        const revision = sessionRevision.current;
+        const storedToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+
+        if (storedToken && !isTokenExpired(storedToken)) {
+            return undefined;
+        }
+
+        // Access tokens expire quickly. Ask the server to restore the session from its
+        // HTTP-only refresh cookie before protected routes decide whether to redirect.
+        axiosInstance.post('/auth/refresh-token')
+            .then((response) => {
+                if (revision !== sessionRevision.current) return;
+
+                const { accessToken } = response.data ?? {};
+                if (!accessToken || isTokenExpired(accessToken)) {
+                    throw new Error('Session refresh returned an invalid access token');
+                }
+
+                localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+                setIsAuthenticated(true);
+            })
+            .catch((error) => {
+                if (revision !== sessionRevision.current) return;
+
+                if (error.response?.status === 401) {
+                    localStorage.removeItem(ACCESS_TOKEN_KEY);
+                    setIsAuthenticated(false);
+                } else {
+                    // Preserve the session while the API is unreachable. Protected page
+                    // requests can retry refresh once the connection is back.
+                    setIsAuthenticated(true);
+                }
+            })
+            .finally(() => {
+                if (revision === sessionRevision.current) setIsInitializing(false);
+            });
+
+        return () => {
+            sessionRevision.current += 1;
+        };
+    }, []);
+
+    useEffect(() => {
+        const expireSession = () => {
+            sessionRevision.current += 1;
+            localStorage.removeItem(ACCESS_TOKEN_KEY);
+            setIsAuthenticated(false);
+            setIsInitializing(false);
+        };
+
+        window.addEventListener(AUTH_EXPIRED_EVENT, expireSession);
+        return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expireSession);
+    }, []);
 
     const login = useCallback((accessToken) => {
         if (!accessToken) return;
+
+        sessionRevision.current += 1;
 
         if (isTokenExpired(accessToken)) {
             // A token that is already dead on arrival is not a session.
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             setIsAuthenticated(false);
+            setIsInitializing(false);
             return;
         }
 
         localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
         setIsAuthenticated(true);
+        setIsInitializing(false);
     }, []);
 
     /*
@@ -49,6 +105,7 @@ const AuthProvider = ({ children }) => {
      * way, so a failed request can never leave the user stuck in a half-signed-in state.
      */
     const logout = useCallback(async () => {
+        sessionRevision.current += 1;
         setIsLoggingOut(true);
 
         try {
@@ -58,13 +115,14 @@ const AuthProvider = ({ children }) => {
         } finally {
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             setIsAuthenticated(false);
+            setIsInitializing(false);
             setIsLoggingOut(false);
         }
     }, []);
 
     return (
         <AuthContext.Provider
-            value={{ isAuthenticated, setIsAuthenticated, login, logout, isLoggingOut }}
+            value={{ isAuthenticated, isInitializing, setIsAuthenticated, login, logout, isLoggingOut }}
         >
             {children}
         </AuthContext.Provider>

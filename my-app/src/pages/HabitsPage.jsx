@@ -31,7 +31,7 @@ const HEATMAP_WEEKS = 52
  * round-trips, so the checkbox reflects what the server holds, never an optimistic guess.
  */
 const HabitRow = ({ habit, doneToday, historyReady, onChanged, onEdit, onOpen, onArchive, onRestore, onDelete }) => {
-    const { tick, untick } = useHabitActions(onChanged)
+    const { toggle, untick } = useHabitActions(onChanged)
 
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState(null)
@@ -44,13 +44,13 @@ const HabitRow = ({ habit, doneToday, historyReady, onChanged, onEdit, onOpen, o
 
         try {
             if (doneToday) await untick(habit, todayKey)
-            else await tick(habit, todayKey)
+            else await toggle(habit, todayKey)
         } catch (err) {
             setError(errorMessage(err, 'Could not save today'))
         } finally {
             setBusy(false)
         }
-    }, [doneToday, habit, todayKey, tick, untick])
+    }, [doneToday, habit, todayKey, toggle, untick])
 
     return (
         <li className="px-3 py-2.5">

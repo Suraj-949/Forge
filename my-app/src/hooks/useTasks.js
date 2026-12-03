@@ -11,18 +11,31 @@ import { toViewTasks, toViewTask } from '../utils/taskAdapter'
  * the filters, so the response is only what is on screen — and pagination is possible at
  * all, which it was not when the list was unbounded.
  */
-export const useTasks = (query = {}, { enabled = true } = {}) => {
+export const useTasks = (query = {}, { enabled = true, fetchAll = false } = {}) => {
     // Serialised so a filter change retriggers the fetch while an unchanged filter set
     // does not — object identity would change on every render.
     const key = JSON.stringify(query)
 
     const loader = useCallback(
-        async () => tasksApi.list(query).then((data) => ({
-            ...data,
-            tasks: toViewTasks(data.tasks),
-        })),
+        async () => {
+            const first = await tasksApi.list(query)
+            if (!fetchAll) return { ...first, tasks: toViewTasks(first.tasks) }
+
+            let rows = first.tasks ?? []
+            const total = first.meta?.total ?? rows.length
+            const firstPage = Number(query.page) || 1
+
+            for (let page = firstPage + 1; rows.length < total; page += 1) {
+                const next = await tasksApi.list({ ...query, page })
+                const chunk = next.tasks ?? []
+                if (!chunk.length) break
+                rows = rows.concat(chunk)
+            }
+
+            return { ...first, tasks: toViewTasks(rows) }
+        },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [key]
+        [key, fetchAll]
     )
 
     const resource = useResource(loader, { enabled })

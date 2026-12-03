@@ -1,7 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
-import { isTokenExpired } from './utils/jwt'
-import { ACCESS_TOKEN_KEY } from './axiosInstance'
+import LoadingRow from './components/ui/LoadingRow'
 
 /*
  * Redirects unauthenticated visitors to the login screen. The attempted path is carried
@@ -12,16 +11,18 @@ import { ACCESS_TOKEN_KEY } from './axiosInstance'
  * open, and without this the user would sit on a page whose every request 401s.
  */
 const PrivateRoute = ({ children }) => {
-    const { isAuthenticated } = useAuth()
+    const { isAuthenticated, isInitializing } = useAuth()
     const location = useLocation()
 
-    const token = localStorage.getItem(ACCESS_TOKEN_KEY)
+    if (isInitializing) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-background px-4">
+                <LoadingRow label="Restoring your session…" />
+            </main>
+        )
+    }
 
-    if (!isAuthenticated || !token || isTokenExpired(token)) {
-        if (token && isTokenExpired(token)) {
-            localStorage.removeItem(ACCESS_TOKEN_KEY);
-        }
-
+    if (!isAuthenticated) {
         return <Navigate to="/" replace state={{ from: location.pathname }} />
     }
 

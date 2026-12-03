@@ -16,6 +16,8 @@ import HabitsPage from './pages/HabitsPage'
 import PlannerPage from './pages/PlannerPage'
 import CalendarPage from './pages/CalendarPage'
 import FocusPage from './pages/FocusPage'
+import SettingsPage from './pages/SettingsPage'
+import HelpPage from './pages/HelpPage'
 import NotFound from './pages/NotFound'
 
 // One guard, applied per route, so a new page cannot be added without one by forgetting
@@ -47,6 +49,8 @@ function App() {
                 <Route path="/planner" element={guarded(<PlannerPage />)} />
                 <Route path="/calendar" element={guarded(<CalendarPage />)} />
                 <Route path="/focus" element={guarded(<FocusPage />)} />
+                <Route path="/settings" element={guarded(<SettingsPage />)} />
+                <Route path="/help" element={guarded(<HelpPage />)} />
                 <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
                 {/*
                  * Legacy URLs from the pre-shell build. The create flow now lives in the

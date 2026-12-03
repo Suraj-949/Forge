@@ -10,7 +10,7 @@ export const PRIMARY_NAV = [
     { id: 'tasks', label: 'Tasks', to: '/tasks' },
     { id: 'projects', label: 'Projects', to: '/projects' },
     { id: 'goals', label: 'Goals', to: '/goals' },
-    { id: 'planner', label: 'Planner', to: '/planner' },
+    { id: 'planner', label: 'Weekly Plan', to: '/planner' },
     { id: 'calendar', label: 'Calendar', to: '/calendar' },
     { id: 'focus', label: 'Focus', to: '/focus' },
     { id: 'habits', label: 'Habits', to: '/habits' },
@@ -32,10 +32,12 @@ export const PAGE_TITLES = {
     '/tasks': { title: 'My Tasks', subtitle: 'Everything you need to get done with precision latency.' },
     '/projects': { title: 'Projects', subtitle: 'Group the work that serves one outcome.' },
     '/goals': { title: 'Goals', subtitle: 'Milestones on the way to something bigger.' },
-    '/planner': { title: 'Planner', subtitle: 'The week ahead, day by day.' },
+    '/planner': { title: 'Weekly Plan', subtitle: 'The week ahead, day by day.' },
     '/calendar': { title: 'Calendar', subtitle: 'Deadlines across the month.' },
     '/focus': { title: 'Focus', subtitle: 'One task, twenty-five minutes.' },
     '/habits': { title: 'Habits', subtitle: 'Repetition, tracked honestly.' },
+    '/settings': { title: 'Settings', subtitle: 'Appearance and account session.' },
+    '/help': { title: 'Help & Docs', subtitle: 'Guides for using Forge.' },
 }
 
 export const PAGE_TITLES_DYNAMIC = [
@@ -49,7 +51,7 @@ export const titleForPath = (pathname) => {
 
     const dynamic = PAGE_TITLES_DYNAMIC.find((entry) => entry.match.test(pathname))
 
-    return dynamic ?? { title: 'Planner', subtitle: '' }
+    return dynamic ?? { title: 'Weekly Plan', subtitle: '' }
 }
 
 export const WORKSPACE = {

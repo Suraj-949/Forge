@@ -6,6 +6,7 @@ import EmptyState from '../components/ui/EmptyState'
 import Notice from '../components/ui/Notice'
 import Button from '../components/ui/Button'
 import Checkbox from '../components/ui/Checkbox'
+import TodayTaskRow from '../components/dashboard/TodayTaskRow'
 import { useTasks, useTaskActions } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { formatDateKey, MONTHS } from '../utils/dates'
@@ -41,7 +42,7 @@ const DayTask = ({ task, onToggle }) => {
     const completed = task.status === 'completed'
 
     return (
-        <div className="flex items-start gap-2 px-2.5 py-2">
+        <div className="flex min-w-0 items-start gap-2 overflow-hidden px-2.5 py-2">
             <Checkbox
                 checked={completed}
                 onChange={() => onToggle(task.id)}
@@ -49,7 +50,7 @@ const DayTask = ({ task, onToggle }) => {
                 className="mt-0.5"
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 overflow-hidden">
                 <Link
                     to={`/tasks/${task.id}`}
                     className={`block truncate text-xs hover:underline ${
@@ -84,7 +85,7 @@ const PlannerPage = () => {
         [weekStart, weekEnd]
     )
 
-    const { data, isLoading, error, refetch, setData } = useTasks(query)
+    const { data, isLoading, error, refetch, setData } = useTasks(query, { fetchAll: true })
     const { update } = useTaskActions()
 
     const [notice, setNotice] = useState(null)
@@ -141,6 +142,7 @@ const PlannerPage = () => {
 
     return (
         <AppShell>
+            <div className="pt-3">
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -180,11 +182,11 @@ const PlannerPage = () => {
                 <EmptyState title="Could not load the week" body={errorMessage(error, 'The request failed.')} />
             ) : (
                 <>
-                    <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-7">
+                    <div className="grid w-full min-w-0 gap-2 md:grid-cols-2 xl:grid-cols-7">
                         {days.map((day) => (
                             <section
                                 key={day.key}
-                                className={`rounded-card border bg-surface ${
+                                className={`min-w-0 overflow-hidden rounded-card border bg-surface ${
                                     day.isToday ? 'border-primary' : 'border-border'
                                 }`}
                             >
@@ -203,7 +205,7 @@ const PlannerPage = () => {
                                         Nothing due
                                     </p>
                                 ) : (
-                                    <div className="divide-y divide-border">
+                                    <div className="max-h-44 divide-y divide-border overflow-y-auto overscroll-contain">
                                         {day.tasks.map((task) => (
                                             <DayTask key={task.id} task={task} onToggle={toggle} />
                                         ))}
@@ -213,16 +215,33 @@ const PlannerPage = () => {
                         ))}
                     </div>
 
-                    {tasks.length === 0 && (
-                        <div className="mt-3">
-                            <EmptyState
-                                title="A clear week"
-                                body="No task has a deadline in this range. Add one from the tasks page and it will appear on its day."
-                                actionLabel="Go to tasks"
-                                onAction={() => navigate('/tasks')}
-                            />
+                    <section className="mt-3 flex h-[360px] min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface">
+                        <header className="flex items-center gap-2 border-b border-border bg-surface-raised px-4 py-3">
+                            <h2 className="text-sm font-semibold text-content">Weekly Tasks</h2>
+                            <span className="rounded-pill bg-surface-overlay px-2 py-0.5 text-[11px] font-semibold tabular-nums text-content-muted">
+                                {tasks.length}
+                            </span>
+                            <span className="ml-auto text-[11px] text-content-subtle">Due this week</span>
+                        </header>
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+                            {tasks.length === 0 ? (
+                                <div className="flex h-full flex-col items-center justify-center text-center">
+                                    <EmptyState
+                                        title="A clear week"
+                                        body="No task has a deadline in this range. Add one from the tasks page and it will appear here."
+                                        actionLabel="Go to tasks"
+                                        onAction={() => navigate('/tasks')}
+                                    />
+                                </div>
+                            ) : (
+                                <ul>
+                                    {tasks.map((task) => (
+                                        <TodayTaskRow key={task.id} task={task} onToggle={(item) => toggle(item.id)} />
+                                    ))}
+                                </ul>
+                            )}
                         </div>
-                    )}
+                    </section>
                 </>
             )}
 
@@ -233,6 +252,7 @@ const PlannerPage = () => {
                 </Link>
                 .
             </p>
+            </div>
         </AppShell>
     )
 }

@@ -3,6 +3,7 @@ import axios from 'axios';
 const baseURL = import.meta.env.VITE_BASE_BACKEND_URL || 'http://localhost:3000/api';
 
 const ACCESS_TOKEN_KEY = 'accessToken';
+const AUTH_EXPIRED_EVENT = 'forge:auth-expired';
 
 const axiosInstance = axios.create({
     baseURL,
@@ -101,8 +102,12 @@ axiosInstance.interceptors.response.use(
 
             return axiosInstance(originalRequest);
         } catch (refreshError) {
-            // The refresh cookie is gone or expired: the session is genuinely over.
-            localStorage.removeItem(ACCESS_TOKEN_KEY);
+            // Only an explicit 401 means the server rejected the refresh cookie. A
+            // network failure, CORS error, or server outage must not sign the user out.
+            if (refreshError.response?.status === 401) {
+                localStorage.removeItem(ACCESS_TOKEN_KEY);
+                window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+            }
 
             return Promise.reject(refreshError);
         }
@@ -110,4 +115,4 @@ axiosInstance.interceptors.response.use(
 );
 
 export default axiosInstance;
-export { ACCESS_TOKEN_KEY };
+export { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT };
