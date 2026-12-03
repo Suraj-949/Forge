@@ -288,7 +288,10 @@ const TasksPage = () => {
                 title: isEdit ? 'Could not save the changes' : 'Could not create the task',
                 body: error.response?.data?.message ?? 'The server rejected the request.',
             })
+            return false
         }
+
+        return true
     }
 
     const deleteTask = async () => {

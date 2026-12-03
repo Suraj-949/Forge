@@ -103,9 +103,9 @@ const AppShell = ({ children }) => {
                         type="button"
                         aria-label="Close navigation"
                         onClick={() => setNavOpen(false)}
-                        className="absolute inset-0 bg-black/60"
+                        className="mobile-nav-backdrop-enter absolute inset-0 bg-black/60"
                     />
-                    <div className="relative z-10">
+                    <div className="mobile-nav-panel-enter relative z-10">
                         <Sidebar
                             badges={badges}
                             onClose={() => setNavOpen(false)}
@@ -123,7 +123,10 @@ const AppShell = ({ children }) => {
                     notifications={notifications}
                 />
 
-                <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4">
+                <main
+                    key={location.pathname}
+                    className="page-enter min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4"
+                >
                     {children}
                 </main>
             </div>

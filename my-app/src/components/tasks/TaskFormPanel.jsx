@@ -16,7 +16,7 @@ import {
 } from '../../constants/taskMeta'
 import { toDateInputValue, parseDateValue } from '../../utils/dates'
 import { formatEstimate } from '../../utils/taskAdapter'
-import { Plus, Repeat, X } from 'lucide-react'
+import { LoaderCircle, Plus, Repeat, X } from 'lucide-react'
 import { useGoals, useMilestones } from '../../hooks/useGoals'
 import { useProjects } from '../../hooks/useProjects'
 import Modal from '../ui/Modal'
@@ -104,6 +104,7 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
     )
 
     const [draftSubtask, setDraftSubtask] = useState('')
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const update = (key) => (event) =>
         setForm((current) => ({ ...current, [key]: event.target.value }))
@@ -156,8 +157,10 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             )
         )
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event?.preventDefault?.()
+
+        if (isSubmitting) return
 
         const title = form.title.trim()
 
@@ -174,21 +177,26 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
         const category =
             form.category === CUSTOM_CATEGORY ? custom || TASK_CATEGORIES[0] : form.category
 
-        onSubmit({
-            title,
-            description: form.description.trim(),
-            notes: form.notes.trim(),
-            category,
-            priority: form.priority,
-            status: form.status,
-            deadline,
-            estimate: form.estimate,
-            recurring: form.recurring,
-            subtasks,
-            goalId: form.goalId || null,
-            projectId: form.projectId || null,
-            milestoneId: form.milestoneId || null,
-        })
+        setIsSubmitting(true)
+        try {
+            await onSubmit({
+                title,
+                description: form.description.trim(),
+                notes: form.notes.trim(),
+                category,
+                priority: form.priority,
+                status: form.status,
+                deadline,
+                estimate: form.estimate,
+                recurring: form.recurring,
+                subtasks,
+                goalId: form.goalId || null,
+                projectId: form.projectId || null,
+                milestoneId: form.milestoneId || null,
+            })
+        } finally {
+            setIsSubmitting(false)
+        }
     }
 
     const needsDays = form.recurring === 'weekly'
@@ -482,11 +490,13 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                     variant="subtle"
                     size="sm"
                     onClick={onClose}
+                    disabled={isSubmitting}
                 >
                     Cancel
                 </Button>
-                <Button type="submit" form="task-form" variant="primary" size="sm">
-                    {isEdit ? 'Save Changes' : 'Create Task'}
+                <Button type="submit" form="task-form" variant="primary" size="sm" disabled={isSubmitting}>
+                    {isSubmitting && <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                    {isSubmitting ? (isEdit ? 'Saving…' : 'Creating…') : (isEdit ? 'Save Changes' : 'Create Task')}
                 </Button>
             </div>
             </div>

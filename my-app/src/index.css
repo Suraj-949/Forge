@@ -277,7 +277,6 @@
     }
 }
 
-
 /* ============================================================
    CUSTOM UTILITIES
    ============================================================ */
@@ -291,5 +290,64 @@
         letter-spacing: 0.06em;
         text-transform: uppercase;
         color: var(--color-content-subtle);
+    }
+}
+
+/* Gentle movement keeps route changes and dialogs from appearing abruptly. */
+@keyframes forge-page-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes forge-backdrop-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes forge-modal-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes forge-drawer-enter {
+    from { transform: translateX(-12px); }
+    to { transform: translateX(0); }
+}
+
+.page-enter {
+    animation: forge-page-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.modal-backdrop-enter {
+    animation: forge-backdrop-enter 140ms ease-out both;
+}
+
+.modal-panel-enter {
+    animation: forge-modal-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.mobile-nav-backdrop-enter {
+    animation: forge-backdrop-enter 140ms ease-out both;
+}
+
+.mobile-nav-panel-enter {
+    animation: forge-drawer-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
     }
 }

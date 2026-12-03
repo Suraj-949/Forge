@@ -23,6 +23,9 @@ const apiLimiter = rateLimit({
     limit: 300,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    // Refresh is required to recover an expired access token. Count-limiting it with
+    // ordinary API traffic can lock out a valid session during app startup bursts.
+    skip: (req) => req.originalUrl.split('?')[0] === '/api/auth/refresh-token',
     message: jsonMessage('Too many requests. Please slow down.'),
 });
 

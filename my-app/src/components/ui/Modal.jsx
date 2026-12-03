@@ -31,7 +31,7 @@ const Modal = ({ open, onClose, labelledBy, children, width = 'md', initialFocus
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:items-center"
+            className="modal-backdrop-enter fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 sm:items-center"
             onMouseDown={(event) => {
                 // Only the backdrop itself, so a mousedown inside the panel that ends in a
                 // click outside does not close it.
@@ -43,7 +43,7 @@ const Modal = ({ open, onClose, labelledBy, children, width = 'md', initialFocus
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={labelledBy}
-                className={`${PANEL} ${width === 'sm' ? 'max-w-sm' : ''} ${width === 'md' ? 'max-w-md' : ''} ${width === 'lg' ? 'max-w-xl' : ''} ${width === 'xl' ? 'max-w-4xl' : ''}`}
+                className={`modal-panel-enter ${PANEL} ${width === 'sm' ? 'max-w-sm' : ''} ${width === 'md' ? 'max-w-md' : ''} ${width === 'lg' ? 'max-w-xl' : ''} ${width === 'xl' ? 'max-w-4xl' : ''}`}
                 onKeyDown={(event) => {
                     if (event.key === 'Escape') onClose()
                 }}

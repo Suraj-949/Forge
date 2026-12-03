@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthContext from './context/AuthContext';
-import axiosInstance, { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT } from './axiosInstance';
+import axiosInstance, { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT, refreshAccessToken } from './axiosInstance';
 import { isTokenExpired } from './utils/jwt';
 
 /*
@@ -56,11 +56,10 @@ const AuthProvider = ({ children }) => {
 
         // Access tokens expire quickly. Ask the server to restore the session from its
         // HTTP-only refresh cookie before protected routes decide whether to redirect.
-        axiosInstance.post('/auth/refresh-token')
-            .then((response) => {
+        refreshAccessToken()
+            .then((accessToken) => {
                 if (revision !== sessionRevision.current) return;
 
-                const { accessToken } = response.data ?? {};
                 if (!accessToken || isTokenExpired(accessToken)) {
                     throw new Error('Session refresh returned an invalid access token');
                 }
@@ -73,12 +72,12 @@ const AuthProvider = ({ children }) => {
 
                 if (error.response?.status === 401) {
                     localStorage.removeItem(ACCESS_TOKEN_KEY);
-                    setIsAuthenticated(false);
-                } else {
-                    // Preserve the session while the API is unreachable. Protected page
-                    // requests can retry refresh once the connection is back.
-                    setIsAuthenticated(true);
                 }
+
+                // Do not open protected routes when there is no valid access token.
+                // Treating a 429/network error as authenticated caused every protected
+                // request to fail and start another refresh attempt.
+                setIsAuthenticated(false);
             })
             .finally(() => {
                 if (revision === sessionRevision.current) setIsInitializing(false);

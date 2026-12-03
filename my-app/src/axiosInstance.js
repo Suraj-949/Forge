@@ -120,4 +120,4 @@ axiosInstance.interceptors.response.use(
 );
 
 export default axiosInstance;
-export { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT };
+export { ACCESS_TOKEN_KEY, AUTH_EXPIRED_EVENT, refreshAccessToken };
