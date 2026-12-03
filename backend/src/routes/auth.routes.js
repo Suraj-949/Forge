@@ -2,6 +2,7 @@ const express = require('express');
 const authController = require('../controllers/auth.controller');
 const { asyncHandler } = require('../utils/http');
 const { authLimiter } = require('../middleware/rateLimit.middleware');
+const { authMiddleware } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 
@@ -15,5 +16,9 @@ router.post('/login', authLimiter, asyncHandler(authController.login));
 router.post('/refresh-token', asyncHandler(authController.refreshToken));
 
 router.post('/logout', asyncHandler(authController.logout));
+
+router.get('/me', authMiddleware, asyncHandler(authController.getProfile));
+
+router.patch('/profile', authMiddleware, asyncHandler(authController.updateProfile));
 
 module.exports = router;

@@ -14,6 +14,17 @@ const BCRYPT_SALT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const profileSelect = {
+    id: true,
+    username: true,
+    email: true,
+    fullName: true,
+    avatarUrl: true,
+    bio: true,
+    timezone: true,
+    createdAt: true,
+};
+
 // Login failures return one identical message for "no such user" and "wrong password" so
 // the endpoint cannot be used to enumerate which accounts exist.
 const INVALID_CREDENTIALS = 'Invalid credentials';
@@ -228,4 +239,86 @@ function logout(req, res) {
     ok(res, 200, { message: 'Logged out successfully' });
 }
 
-module.exports = { register, login, refreshToken, logout };
+async function getProfile(req, res) {
+    const user = await prisma.user.findUnique({ where: { id: req.user }, select: profileSelect });
+
+    if (!user) {
+        return errorResponse(res, {
+            statusCode: 404,
+            code: 'USER_NOT_FOUND',
+            message: 'Account not found',
+        });
+    }
+
+    return ok(res, 200, { user });
+}
+
+async function updateProfile(req, res) {
+    const allowed = ['username', 'email', 'fullName', 'avatarUrl', 'bio', 'timezone'];
+    const input = req.body ?? {};
+    const unknown = Object.keys(input).filter((key) => !allowed.includes(key));
+    if (unknown.length) {
+        return errorResponse(res, {
+            statusCode: 400,
+            code: 'VALIDATION_ERROR',
+            message: `Unsupported profile field: ${unknown[0]}`,
+        });
+    }
+
+    const data = {};
+    for (const key of allowed) {
+        if (!(key in input)) continue;
+        if (typeof input[key] !== 'string') {
+            return errorResponse(res, {
+                statusCode: 400,
+                code: 'VALIDATION_ERROR',
+                message: `${key} must be a string`,
+            });
+        }
+        data[key] = input[key].trim();
+    }
+
+    if ('username' in data && (!data.username || data.username.length > 40)) {
+        return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Username must be 1 to 40 characters' });
+    }
+    if ('email' in data) {
+        data.email = data.email.toLowerCase();
+        if (!EMAIL_PATTERN.test(data.email)) {
+            return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Enter a valid email address' });
+        }
+    }
+    if ('fullName' in data && data.fullName.length > 100) {
+        return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Full name must be 100 characters or fewer' });
+    }
+    if ('bio' in data && data.bio.length > 500) {
+        return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Bio must be 500 characters or fewer' });
+    }
+    if ('avatarUrl' in data && data.avatarUrl) {
+        try {
+            const parsed = new URL(data.avatarUrl);
+            if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid protocol');
+        } catch {
+            return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Profile picture must be a valid http or https URL' });
+        }
+    }
+    if ('timezone' in data) {
+        try {
+            new Intl.DateTimeFormat('en-US', { timeZone: data.timezone });
+        } catch {
+            return errorResponse(res, { statusCode: 400, code: 'VALIDATION_ERROR', message: 'Enter a valid timezone, such as Asia/Kolkata' });
+        }
+    }
+
+    try {
+        const user = await prisma.user.update({ where: { id: req.user }, data, select: profileSelect });
+        return ok(res, 200, { user, message: 'Profile updated successfully' });
+    } catch (err) {
+        if (err.code === 'P2002') {
+            const field = err.meta?.target?.includes('email') ? 'email' : 'username';
+            return errorResponse(res, { statusCode: 409, code: 'DUPLICATE_PROFILE_FIELD', message: `That ${field} is already in use` });
+        }
+        throw err;
+    }
+}
+
+module.exports = { register, login, refreshToken, logout, getProfile, updateProfile };

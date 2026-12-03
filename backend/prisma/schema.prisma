@@ -12,6 +12,11 @@ model User {
   username String @unique
   email String @unique
   password String
+  fullName String?
+  avatarUrl String?
+  bio String? @db.VarChar(500)
+  timezone String @default("UTC")
+  createdAt DateTime @default(now())
   tasks Task[]
   goals Goal[]
   projects Project[]

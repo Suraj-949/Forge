@@ -28,6 +28,7 @@ const MAX_PAGE_SIZE = 100;
  */
 const SORTABLE = {
     created: 'dateCreated',
+    completed: 'completedAt',
     deadline: 'deadline',
     title: 'title',
 };

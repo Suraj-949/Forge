@@ -276,7 +276,7 @@ the browser bundle.
 
 | Variable | Purpose |
 |---|---|
-| `VITE_BASE_BACKEND_URL` | API base URL including the `/api` prefix |
+| `VITE_BASE_BACKEND_URL` | API origin or base URL; the client appends `/api` when needed |
 
 Because Vite inlines `VITE_*` at **build** time, changing this needs a rebuild, not a
 restart. Everything else in this table is a secret-free public value by design; secrets
@@ -296,12 +296,12 @@ Automated tests have been removed by project choice. CI runs frontend lint/build
 ```text
 ┌────────────────┐      ┌─────────────────┐      ┌──────────────┐
 │ Static host    │      │ Node host       │─────►│ PostgreSQL      │
-│ (Vercel/Netlify│─────►│ (Render/Railway)│      │ (Atlas)      │
+│ (Vercel/Netlify│─────►│ (Render/Railway)│      │ (PostgreSQL)      │
 └────────────────┘      └─────────────────┘      └──────────────┘
 ```
 
-`render.yaml` at the repository root provisions this as a blueprint: a Dockerised Node
-API plus a static frontend, with a one-off job for seeding.
+`render.yaml` at the repository root provisions a Docker API service and a static frontend.
+Set `DATABASE_URL` to the PostgreSQL connection string before the first deploy.
 
 ### Image
 
