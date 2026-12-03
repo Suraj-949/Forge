@@ -1,3 +1,5 @@
+import { formatDateKey } from './dates'
+
 // Task filtering rules, extracted from the page component so each rule is
 // independently testable and the component stays presentational.
 
@@ -28,7 +30,7 @@ export const filterTasks = (tasks, { tab, query, status, priority, category, due
         if (status !== 'all' && task.status !== status) return false
         if (priority !== 'all' && task.priority !== priority) return false
         if (category !== 'all' && task.category !== category) return false
-        if (dueDate && task.dayOffset !== Number(dueDate)) return false
+        if (dueDate && formatDateKey(task.deadline) !== dueDate) return false
 
         return true
     })

@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 // Escape handling for no gain at this size.
 
 const PANEL =
-    'w-full max-w-md rounded-card border border-border bg-surface shadow-2xl shadow-black/40'
+    'w-full overflow-hidden rounded-card border border-border bg-surface shadow-2xl shadow-black/40'
 
 // Anything the browser will let the user tab to.
 const FOCUSABLE =
@@ -43,7 +43,7 @@ const Modal = ({ open, onClose, labelledBy, children, width = 'md', initialFocus
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={labelledBy}
-                className={`${PANEL} ${width === 'lg' ? 'max-w-xl' : ''}`}
+                className={`${PANEL} ${width === 'sm' ? 'max-w-sm' : ''} ${width === 'md' ? 'max-w-md' : ''} ${width === 'lg' ? 'max-w-xl' : ''} ${width === 'xl' ? 'max-w-4xl' : ''}`}
                 onKeyDown={(event) => {
                     if (event.key === 'Escape') onClose()
                 }}

@@ -9,14 +9,17 @@ import {
     RECURRING_OPTIONS,
     TASK_CATEGORIES,
     TASK_PRIORITIES,
+    TASK_STATUSES,
+    STATUS_LABELS,
     WEEKDAY_LABELS,
     fromRecurrence,
 } from '../../constants/taskMeta'
 import { toDateInputValue, parseDateValue } from '../../utils/dates'
 import { formatEstimate } from '../../utils/taskAdapter'
-import { CalendarDays, Plus, Repeat, X } from 'lucide-react'
+import { Plus, Repeat, X } from 'lucide-react'
 import { useGoals, useMilestones } from '../../hooks/useGoals'
 import { useProjects } from '../../hooks/useProjects'
+import Modal from '../ui/Modal'
 
 const SEGMENT_BASE =
     'flex-1 rounded-control border px-1 py-1.5 text-[11px] font-semibold uppercase tracking-wide transition-colors duration-100'
@@ -76,6 +79,7 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             customCategory: isPreset ? '' : existing,
             deadline: toDateInputValue(initialTask?.deadline) || todayInputValue(),
             priority: initialTask?.priority ?? 'medium',
+            status: initialTask?.status ?? 'pending',
             estimate: initialTask?.estimateMinutes ? formatEstimate(initialTask.estimateMinutes) : '',
             recurring: recurrence.preset,
             daysOfWeek: recurrence.daysOfWeek,
@@ -176,6 +180,7 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             notes: form.notes.trim(),
             category,
             priority: form.priority,
+            status: form.status,
             deadline,
             estimate: form.estimate,
             recurring: form.recurring,
@@ -189,15 +194,11 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
     const needsDays = form.recurring === 'weekly'
 
     return (
-        // Width comes from the parent wrapper (fixed 268px column at xl+, full width when
-        // stacked), so the panel itself only owns its vertical layout and surfaces.
-        <aside
-            aria-label={isEdit ? 'Edit task' : 'Create new task'}
-            className="flex h-full w-full flex-col overflow-y-auto bg-surface"
-        >
+        <Modal open onClose={onClose} labelledBy="task-form-title" width="xl">
+            <div className="flex max-h-[88vh] min-h-0 flex-col">
             {/* Header */}
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2.5">
-                <h2 className="text-sm font-semibold text-content">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-5 py-3">
+                <h2 id="task-form-title" className="text-sm font-semibold text-content">
                     {isEdit ? 'Edit Task' : 'Create New Task'}
                 </h2>
                 <button
@@ -210,7 +211,7 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex-1 space-y-4 px-3 py-3">
+            <form id="task-form" onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
                 <Field label="Task Title" htmlFor="ct-title">
                     <Input
                         id="ct-title"
@@ -231,7 +232,7 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                     />
                 </Field>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <Field label="Goal (optional)" htmlFor="ct-goal">
                         <select id="ct-goal" value={form.goalId} onChange={updateGoal} className={selectClass}>
                             <option value="">No goal</option>
@@ -252,8 +253,8 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                     </Field>
                 </div>
 
-                {/* Category + deadline */}
-                <div className="grid grid-cols-2 gap-2">
+                {/* Category, deadline and status */}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <Field label="Category" htmlFor="ct-category">
                         <select
                             id="ct-category"
@@ -285,21 +286,28 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
                     </Field>
 
                     <Field label="Deadline" htmlFor="ct-deadline">
-                        <div className="relative">
-                            <Input
-                                id="ct-deadline"
-                                type="date"
-                                size="sm"
-                                value={form.deadline}
-                                onChange={update('deadline')}
-                                className="pr-7"
-                            />
-                            <CalendarDays
-                                aria-hidden="true"
-                                className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-content-subtle"
-                                strokeWidth={1.8}
-                            />
-                        </div>
+                        <Input
+                            id="ct-deadline"
+                            type="date"
+                            size="sm"
+                            value={form.deadline}
+                            onChange={update('deadline')}
+                            className="w-full min-w-0"
+                        />
+                    </Field>
+                    <Field label="Status" htmlFor="ct-status">
+                        <select
+                            id="ct-status"
+                            value={form.status}
+                            onChange={update('status')}
+                            className={selectClass}
+                        >
+                            {TASK_STATUSES.map((status) => (
+                                <option key={status} value={status}>
+                                    {STATUS_LABELS[status]}
+                                </option>
+                            ))}
+                        </select>
                     </Field>
                 </div>
 
@@ -468,28 +476,21 @@ const TaskFormPanel = ({ mode = 'create', initialTask, onClose, onSubmit }) => {
             </form>
 
             {/* Actions */}
-            <div className="sticky bottom-0 space-y-2 border-t border-border bg-surface px-3 py-3">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3">
                 <Button
                     type="button"
-                    variant="primary"
-                    size="md"
-                    className="w-full"
-                    onClick={handleSubmit}
+                    variant="subtle"
+                    size="sm"
+                    onClick={onClose}
                 >
+                    Cancel
+                </Button>
+                <Button type="submit" form="task-form" variant="primary" size="sm">
                     {isEdit ? 'Save Changes' : 'Create Task'}
                 </Button>
-
-                <div className="flex items-center justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="text-[11px] font-semibold text-content-subtle transition hover:text-content-muted"
-                    >
-                        Cancel
-                    </button>
-                </div>
             </div>
-        </aside>
+            </div>
+        </Modal>
     )
 }
 

@@ -79,7 +79,7 @@ const TaskList = ({
         <div className="overflow-hidden rounded-card border border-border bg-surface">
             <SectionHeading />
 
-            {activeTasks.length === 0 ? (
+            {activeTasks.length === 0 && completedTasks.length === 0 ? (
                 <p className="px-3 py-10 text-center text-sm text-content-subtle">
                     No tasks match these filters.
                 </p>

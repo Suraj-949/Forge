@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import AppShell from '../components/layout/AppShell'
 import Filters from '../components/tasks/Filters'
 import TaskList from '../components/tasks/TaskList'
+import TaskBoard from '../components/tasks/TaskBoard'
+import TaskCalendar from '../components/tasks/TaskCalendar'
 import TaskFormPanel from '../components/tasks/TaskFormPanel'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Notice from '../components/ui/Notice'
@@ -48,14 +50,12 @@ const TasksPage = () => {
     })
 
     const [view, setView] = useState('list')
-    const [panelOpen, setPanelOpen] = useState(true)
+    const [panelOpen, setPanelOpen] = useState(false)
     const [panelMode, setPanelMode] = useState('create')
     const [editingTask, setEditingTask] = useState(null)
     const [pendingDelete, setPendingDelete] = useState(null)
 
     const setFilter = (key) => (value) => setFilters((current) => ({ ...current, [key]: value }))
-
-    const setFilterFromEvent = (key) => (event) => setFilter(key)(event.target.value)
 
     /*
      * A genuine empty account is left empty, with an invitation to create something. Falling
@@ -256,6 +256,7 @@ const TasksPage = () => {
             description: draft.description,
             notes: draft.notes,
             priority: draft.priority,
+            status: draft.status,
             deadline: draft.deadline,
             category: draft.category,
             estimateMinutes: parseEstimate(draft.estimate),
@@ -279,6 +280,7 @@ const TasksPage = () => {
 
             setPanelMode('create')
             setEditingTask(null)
+            setPanelOpen(false)
             await fetchTasks()
         } catch (error) {
             setNotice({
@@ -333,16 +335,8 @@ const TasksPage = () => {
     )
 
     return (
-        <AppShell
-            onCreate={openCreate}
-            search={{ value: filters.query, onChange: setFilter('query') }}
-        >
-            {/*
-                Bleeds AppShell's main padding so the create panel can sit flush against
-                the right edge, the same way it did when the page owned its own layout.
-            */}
-            <div className="-mx-3 -my-3 flex min-h-[calc(100vh-4.75rem)] flex-wrap sm:-mx-4 sm:-my-4">
-                <main className="min-w-0 flex-1 px-3 py-3">
+        <AppShell>
+            <div className="space-y-3">
                     {/* Page heading */}
                     <div className="mb-3">
                         <div className="flex items-center gap-2">
@@ -386,13 +380,13 @@ const TasksPage = () => {
                         view={view}
                         onViewChange={setView}
                         status={filters.status}
-                        onStatusChange={setFilterFromEvent('status')}
+                        onStatusChange={setFilter('status')}
                         priority={filters.priority}
-                        onPriorityChange={setFilterFromEvent('priority')}
+                        onPriorityChange={setFilter('priority')}
                         category={filters.category}
-                        onCategoryChange={setFilterFromEvent('category')}
+                        onCategoryChange={setFilter('category')}
                         dueDate={filters.dueDate}
-                        onDueDateChange={setFilterFromEvent('dueDate')}
+                        onDueDateChange={setFilter('dueDate')}
                         onNewTask={openCreate}
                         counts={counts}
                     />
@@ -440,44 +434,31 @@ const TasksPage = () => {
                                     total: activeTasks.length + completedTasks.length,
                                 }}
                             />
+                        ) : view === 'board' ? (
+                            <TaskBoard
+                                tasks={visible}
+                                onToggle={toggleAndPersist}
+                                onStartFocus={isPlaceholder ? undefined : startFocus}
+                                onEdit={openEdit}
+                                onDelete={setPendingDelete}
+                                canMutate={!isPlaceholder}
+                            />
                         ) : (
-                            <div className="rounded-card border border-border bg-surface px-3 py-10 text-center text-sm text-content-subtle">
-                                {view === 'board'
-                                    ? 'Board view — group tasks by status.'
-                                    : 'Calendar view — lay tasks out by due date.'}
-                            </div>
+                            <TaskCalendar key={filters.dueDate} tasks={visible} dueDate={filters.dueDate} />
                         )}
                     </div>
-                </main>
-
-                {/*
-                    Rendered once. The wrapper is a fixed-width column at xl and
-                    above, and a full-width stacked block below — a second instance
-                    would duplicate form state and ids.
-
-                    Withheld while dummy data is on screen: creating a task would leave the
-                    list unchanged, since the next fetch still has no records to show.
-                */}
                 {panelOpen && !isPlaceholder && (
-                    <div className="w-full shrink-0 border-t border-border xl:w-[268px] xl:border-t-0 xl:border-l">
-                        {/*
-                            Keyed on the task being edited so switching from one task to
-                            another, or from edit back to create, re-runs the panel's
-                            initial-state hook. Without it the form keeps showing the
-                            previous task's fields.
-                        */}
-                        <TaskFormPanel
-                            key={panelMode === 'edit' ? `edit-${editingTask?.id}` : 'create'}
-                            mode={panelMode}
-                            initialTask={editingTask}
-                            onClose={() => {
-                                setPanelOpen(false)
-                                setPanelMode('create')
-                                setEditingTask(null)
-                            }}
-                            onSubmit={submitDraft}
-                        />
-                    </div>
+                    <TaskFormPanel
+                        key={panelMode === 'edit' ? `edit-${editingTask?.id}` : 'create'}
+                        mode={panelMode}
+                        initialTask={editingTask}
+                        onClose={() => {
+                            setPanelOpen(false)
+                            setPanelMode('create')
+                            setEditingTask(null)
+                        }}
+                        onSubmit={submitDraft}
+                    />
                 )}
             </div>
 

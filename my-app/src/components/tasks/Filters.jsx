@@ -88,8 +88,8 @@ const Filters = ({
                 </button>
             </div>
 
-            {/* Tabs + selects */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {/* Tabs + filters */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                 <div role="tablist" aria-label="Task filter" className="flex items-center gap-1">
                     {TABS.map((tab) => {
                         const meta = TASK_FILTERS.find((item) => item.id === tab)
@@ -120,39 +120,42 @@ const Filters = ({
                     })}
                 </div>
 
-                <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                    <span className="label-xs">Status</span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[560px]">
+                    <label className="min-w-0 space-y-1">
+                        <span className="label-xs">Status</span>
                     <select
                         value={status}
                         onChange={(event) => onStatusChange(event.target.value)}
                         aria-label="Filter by status"
-                        className={SELECT_CLASS}
+                            className={`${SELECT_CLASS} w-full`}
                     >
                         <option value="all">All</option>
                         <option value="pending">Pending</option>
                         <option value="in-progress">In Progress</option>
                         <option value="completed">Completed</option>
                     </select>
-
-                    <span className="label-xs">Priority</span>
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                        <span className="label-xs">Priority</span>
                     <select
                         value={priority}
                         onChange={(event) => onPriorityChange(event.target.value)}
                         aria-label="Filter by priority"
-                        className={SELECT_CLASS}
+                            className={`${SELECT_CLASS} w-full`}
                     >
                         <option value="all">All</option>
                         <option value="high">High</option>
                         <option value="medium">Medium</option>
                         <option value="low">Low</option>
                     </select>
-
-                    <span className="label-xs">Category</span>
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                        <span className="label-xs">Category</span>
                     <select
                         value={category}
                         onChange={(event) => onCategoryChange(event.target.value)}
                         aria-label="Filter by category"
-                        className={SELECT_CLASS}
+                            className={`${SELECT_CLASS} w-full`}
                     >
                         <option value="all">All</option>
                         {TASK_CATEGORIES.map((value) => (
@@ -161,16 +164,18 @@ const Filters = ({
                             </option>
                         ))}
                     </select>
-
-                    <span className="label-xs">Due Date</span>
+                    </label>
+                    <label className="min-w-0 space-y-1">
+                        <span className="label-xs">Due Date</span>
                     <Input
                         type="date"
                         size="sm"
                         value={dueDate}
                         onChange={(event) => onDueDateChange(event.target.value)}
                         aria-label="Filter by due date"
-                        className="w-[140px]"
+                            className="w-full min-w-0"
                     />
+                    </label>
                 </div>
             </div>
         </div>

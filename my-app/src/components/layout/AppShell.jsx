@@ -19,7 +19,7 @@ import { useStats, useStreak } from '../../hooks/useTasks'
  * The sidebar's live counts come from the same endpoints the dashboard reads, so the badge
  * and the page it points at can never disagree about how many tasks are open.
  */
-const AppShell = ({ children, onCreate, createLabel = 'New Task', search }) => {
+const AppShell = ({ children }) => {
     const [navOpen, setNavOpen] = useState(false)
     const location = useLocation()
 
@@ -48,7 +48,7 @@ const AppShell = ({ children, onCreate, createLabel = 'New Task', search }) => {
         <div className="flex h-screen overflow-hidden bg-background text-content">
             {/* Sidebar runs the full height of the viewport, flush with the top. */}
             <div className="hidden h-full lg:block">
-                <Sidebar badges={badges} onSearch={search} />
+                <Sidebar badges={badges} />
             </div>
 
             {navOpen && (
@@ -62,7 +62,6 @@ const AppShell = ({ children, onCreate, createLabel = 'New Task', search }) => {
                     <div className="relative z-10">
                         <Sidebar
                             badges={badges}
-                            onSearch={search}
                             onClose={() => setNavOpen(false)}
                         />
                     </div>
@@ -75,8 +74,6 @@ const AppShell = ({ children, onCreate, createLabel = 'New Task', search }) => {
                     title={heading.title}
                     subtitle={heading.subtitle}
                     onOpenNav={() => setNavOpen(true)}
-                    onOpenCreate={onCreate}
-                    onCreateLabel={createLabel}
                 />
 
                 <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4">
