@@ -2,22 +2,20 @@
 #
 # Deploy with: render blueprint launch   (or "New → Blueprint" in the dashboard)
 #
-# Two services: a private Node API and a static frontend. The frontend is served as
+# Two services: a Docker-based API and a static frontend. The frontend is served as
 # static files, so it has no server to attack and no Node runtime to keep patched.
 #
-# Before the first deploy, set the values marked sync: false in the dashboard:
-#   - DATABASE_URL (PostgreSQL connection string)
-#   - JWT_SECRET   (generate with the command in backend/.env.example)
+# Before the first deploy, provide DATABASE_URL for your PostgreSQL database.
+# Render generates JWT_SECRET and links the API/frontend origins automatically.
 #
-# Note: the frontend build needs VITE_BASE_BACKEND_URL set to the API's URL. Because
-# Vite inlines VITE_* variables at build time, changing it later requires a new build,
-# not just a restart.
+# Vite inlines VITE_* variables at build time, so changing the API URL later requires
+# a frontend rebuild, not just a restart.
 
 services:
   - type: web
     name: planner-api
-    runtime: node
-    plan: starter # 'free' does not allow the background seed job or scaling
+    runtime: docker
+    plan: free # Free instances can spin down after inactivity.
     region: singapore
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
@@ -29,12 +27,14 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: CORS_ORIGINS
-        sync: false # e.g. https://planner-frontend.onrender.com
+        fromService:
+          type: web
+          name: planner-frontend
+          envVarKey: RENDER_EXTERNAL_URL
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true # Render generates a secret; must still be >= 32 chars
-        sync: false
       - key: LOG_LEVEL
         value: info
 
@@ -43,33 +43,13 @@ services:
     runtime: static
     buildCommand: npm ci && npm run build --workspace my-app
     staticPublishPath: ./my-app/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
     envVars:
       - key: VITE_BASE_BACKEND_URL
-        sync: false # e.g. https://planner-api.onrender.com/api
-
-# One-off job that populates the demo account. Trigger it from the dashboard rather
-# than on every deploy, and never against a production database you care about.
-#   Render dashboard → planner-seed → Run manually
-jobs:
-  - type: job
-    name: planner-seed
-    runtime: node
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: .
-    plan: starter
-    region: singapore
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: JWT_SECRET
-        sync: false
-      - key: SEED_USERNAME
-        value: demo
-      - key: SEED_EMAIL
-        sync: false
-      - key: SEED_PASSWORD
-        sync: false # change this before seeding anything real
-    # Overrides the image's default command with the seed script.
-    dockerCommand: sh -c "npx prisma migrate deploy --schema backend/prisma/schema.prisma && node backend/src/scripts/seed.js"
+        fromService:
+          type: web
+          name: planner-api
+          envVarKey: RENDER_EXTERNAL_URL

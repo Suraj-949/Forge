@@ -69,7 +69,7 @@ planner/
 ├── package-lock.json
 ├── .gitignore
 ├── .dockerignore                  # Read from the build context (repo root)
-├── render.yaml                    # Render blueprint: API + static frontend + seed job
+├── render.yaml                    # Render blueprint: API + static frontend
 ├── README.md
 ├── ROADMAP.md
 ├── DOMAIN.md                      # Shared glossary, principles, enums, invariants
@@ -235,7 +235,7 @@ npm run db:migrate
 `my-app/.env` needs:
 
 ```env
-VITE_BASE_BACKEND_URL=http://localhost:3000/api
+VITE_BASE_BACKEND_URL=http://localhost:3000
 ```
 
 Full variable reference: `backend/docs/ARCHITECTURE.md` §9.
