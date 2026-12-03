@@ -3,6 +3,7 @@ import { formatToday } from '../../utils/dates'
 import ThemeToggle from '../ui/ThemeToggle'
 
 import NotificationPanel from '../dashboard/NotificationPanel'
+import { useAuth } from '../../hooks/useAuth'
 
 
 
@@ -14,6 +15,9 @@ import NotificationPanel from '../dashboard/NotificationPanel'
  * Overdue, Due Today, Tomorrow — look wrong next to a header claiming a different day.
  */
 const TopBar = ({ notifications, title, subtitle, onOpenNav }) => {
+    const { profile } = useAuth()
+    const avatarName = profile?.fullName?.trim() || profile?.username || profile?.email || 'User'
+    const initials = avatarName.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
 
     return (
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface px-3">
@@ -46,11 +50,9 @@ const TopBar = ({ notifications, title, subtitle, onOpenNav }) => {
 
                 <NotificationPanel items={notifications} />
 
-                <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-overlay text-[11px] font-bold text-content"
-                >
-                    S
+                <span title={avatarName} aria-label={`Signed in as ${avatarName}`} className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-overlay text-[11px] font-bold text-content">
+                    {initials}
+                    {profile?.avatarUrl && <img src={profile.avatarUrl} alt="" className="absolute h-7 w-7 rounded-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
                 </span>
             </div>
 

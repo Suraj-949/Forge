@@ -46,7 +46,7 @@ const NotificationPanel = ({ items = [] }) => {
             <button
                 type="button"
                 onClick={() => setOpen((current) => !current)}
-                aria-label={`Notifications${items.length ? `, ${items.length} unread` : ''}`}
+                aria-label={`Notifications${items.length ? `, ${items.length} active` : ''}`}
                 aria-expanded={open}
                 className="relative rounded-control border border-border bg-surface p-1.5 text-content-muted transition hover:border-border-strong hover:text-content"
             >
@@ -71,7 +71,7 @@ const NotificationPanel = ({ items = [] }) => {
                     <div className="flex items-center justify-between border-b border-border px-3 py-2">
                         <span className="text-xs font-semibold text-content">Notifications</span>
                         <span className="text-[10px] tabular-nums text-content-subtle">
-                            {items.length} new
+                            {items.length} active
                         </span>
                     </div>
 

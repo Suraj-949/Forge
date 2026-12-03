@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import TopBar from './TopBar'
 import Sidebar from './Sidebar'
 import { titleForPath } from '../../constants/navigation'
 import { useStats, useStreak } from '../../hooks/useTasks'
+import { useTasks } from '../../hooks/useTasks'
+import { formatDateKey } from '../../utils/dates'
 
 /*
  * The authenticated frame: thin top bar, sidebar, scrollable workspace, status strip.
@@ -25,6 +27,50 @@ const AppShell = ({ children }) => {
 
     const { stats } = useStats()
     const { streak } = useStreak()
+    const todayKey = useMemo(() => formatDateKey(new Date()), [])
+    const dueQuery = useMemo(() => ({ to: todayKey, limit: 100 }), [todayKey])
+    const completedQuery = useMemo(() => ({ status: 'completed', sort: 'completed', order: 'desc', limit: 100 }), [])
+    const dueTasks = useTasks(dueQuery)
+    const completedTasks = useTasks(completedQuery)
+    const refetchDueTasks = dueTasks.refetch
+    const refetchCompletedTasks = completedTasks.refetch
+
+    const notifications = useMemo(() => {
+        const items = []
+        const dueRows = dueTasks.data?.tasks ?? []
+        const completedRows = completedTasks.data?.tasks ?? []
+
+        for (const task of dueRows) {
+            if (task.status === 'completed' || !task.deadline) continue
+            const dueKey = formatDateKey(task.deadline)
+            if (dueKey < todayKey) {
+                items.push({ id: `overdue-${task.id}`, title: task.title, body: 'Overdue', tone: 'danger', to: '/tasks' })
+            } else if (dueKey === todayKey) {
+                items.push({ id: `due-${task.id}`, title: task.title, body: 'Due today', tone: 'primary', to: '/tasks' })
+            }
+        }
+
+        for (const task of completedRows) {
+            if (task.status !== 'completed' || !task.completedAt || formatDateKey(task.completedAt) !== todayKey) continue
+            items.push({ id: `completed-${task.id}`, title: task.title, body: 'Completed today', tone: 'primary', to: '/tasks' })
+        }
+
+        return items.slice(0, 20)
+    }, [dueTasks.data, completedTasks.data, todayKey])
+
+    const refreshNotifications = useCallback(() => {
+        refetchDueTasks()
+        refetchCompletedTasks()
+    }, [refetchDueTasks, refetchCompletedTasks])
+
+    useEffect(() => {
+        const timer = window.setInterval(refreshNotifications, 60_000)
+        window.addEventListener('forge:tasks-updated', refreshNotifications)
+        return () => {
+            window.clearInterval(timer)
+            window.removeEventListener('forge:tasks-updated', refreshNotifications)
+        }
+    }, [refreshNotifications])
 
     const heading = titleForPath(location.pathname)
 
@@ -74,6 +120,7 @@ const AppShell = ({ children }) => {
                     title={heading.title}
                     subtitle={heading.subtitle}
                     onOpenNav={() => setNavOpen(true)}
+                    notifications={notifications}
                 />
 
                 <main className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4 sm:py-4">

@@ -91,7 +91,9 @@ export const useStats = (params = {}) => {
 export const useTaskActions = () => {
     const create = useCallback(async (body) => {
         try {
-            return await tasksApi.create(body)
+            const result = await tasksApi.create(body)
+            window.dispatchEvent(new Event('forge:tasks-updated'))
+            return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not create the task'), { cause: error })
         }
@@ -99,7 +101,9 @@ export const useTaskActions = () => {
 
     const update = useCallback(async (id, body) => {
         try {
-            return await tasksApi.update(id, body)
+            const result = await tasksApi.update(id, body)
+            window.dispatchEvent(new Event('forge:tasks-updated'))
+            return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not save the task'), { cause: error })
         }
@@ -107,7 +111,9 @@ export const useTaskActions = () => {
 
     const remove = useCallback(async (id) => {
         try {
-            return await tasksApi.remove(id)
+            const result = await tasksApi.remove(id)
+            window.dispatchEvent(new Event('forge:tasks-updated'))
+            return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not delete the task'), { cause: error })
         }

@@ -36,7 +36,7 @@ export const PAGE_TITLES = {
     '/calendar': { title: 'Calendar', subtitle: 'Deadlines across the month.' },
     '/focus': { title: 'Focus', subtitle: 'One task, twenty-five minutes.' },
     '/habits': { title: 'Habits', subtitle: 'Repetition, tracked honestly.' },
-    '/settings': { title: 'Settings', subtitle: 'Appearance and account session.' },
+    '/settings': { title: 'Settings', subtitle: 'Profile, appearance and account session.' },
     '/help': { title: 'Help & Docs', subtitle: 'Guides for using Forge.' },
 }
 

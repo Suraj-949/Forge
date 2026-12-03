@@ -1,5 +1,6 @@
 import Input from '../ui/Input'
 import { Search } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
 
 const greeting = () => {
     const hour = new Date().getHours()
@@ -19,11 +20,14 @@ const greeting = () => {
  * the bell reports overdue and due-today work, and Quick Focus arms the timer below.
  */
 const DashboardHeader = ({ search }) => {
+    const { profile } = useAuth()
+    const displayName = profile?.fullName?.trim() || profile?.username || 'there'
+
     return (
         <header className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
                 <h1 className="mt-1 truncate text-xl font-bold tracking-tight text-content">
-                    {greeting()}, Suraj <span aria-hidden="true">👋</span>
+                    {greeting()}, {displayName}
                 </h1>
                 <p className="mt-0.5 text-xs text-content-muted">
                     Let&rsquo;s turn today&rsquo;s plans into progress.

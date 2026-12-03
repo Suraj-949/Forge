@@ -371,5 +371,5 @@ Built with `npm run build` and served as static files. `VITE_BASE_BACKEND_URL` i
 build time, so changing the API host requires a rebuild.
 
 ```text
-Static host (Vercel / Netlify) ──► Node host (Render / Railway) ──► MongoDB (Atlas)
+Static host (Vercel / Netlify) ──► Node host (Render / Railway) ──► PostgreSQL
 ```

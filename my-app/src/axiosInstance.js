@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_BASE_BACKEND_URL || 'http://localhost:3000/api';
+const configuredBaseURL =
+    import.meta.env.VITE_BASE_BACKEND_URL ||
+    import.meta.env.VITE_API_ORIGIN ||
+    'http://localhost:3000';
+const normalizedBaseURL = configuredBaseURL.replace(/\/+$/, '');
+const baseURL = normalizedBaseURL.endsWith('/api') ? normalizedBaseURL : `${normalizedBaseURL}/api`;
 
 const ACCESS_TOKEN_KEY = 'accessToken';
 const AUTH_EXPIRED_EVENT = 'forge:auth-expired';

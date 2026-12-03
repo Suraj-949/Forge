@@ -93,7 +93,7 @@ const Sidebar = ({ badges = {}, onClose }) => {
                 </span>
                 <span className="text-[15px] font-semibold tracking-tight text-content">Forge</span>
                 <Badge variant="primary" className="px-1.5 py-0 text-[9px]">
-                    v2.4 PRO
+                    v1.0
                 </Badge>
 
                 <button
@@ -120,23 +120,6 @@ const Sidebar = ({ badges = {}, onClose }) => {
                 {SECONDARY_NAV.map((item) => (
                     <NavItem key={item.id} item={item} />
                 ))}
-
-                <div className="mt-2 flex items-center gap-2 rounded-control px-1.5 py-1.5">
-                    <span
-                        aria-hidden="true"
-                        className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-overlay text-[11px] font-bold text-content"
-                    >
-                        S
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-content">Suraj</span>
-                        {badges.user && (
-                            <span className="block truncate text-[10px] text-content-subtle">
-                                {badges.user}
-                            </span>
-                        )}
-                    </span>
-                </div>
             </div>
         </aside>
     )

@@ -25,7 +25,26 @@ const AuthProvider = ({ children }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(hasStoredSession);
     const [isInitializing, setIsInitializing] = useState(() => !hasStoredSession());
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [profile, setProfile] = useState(null);
     const sessionRevision = useRef(0);
+
+    const refreshProfile = useCallback(async () => {
+        const response = await axiosInstance.get('/auth/me');
+        const nextProfile = response.data?.user ?? null;
+        setProfile(nextProfile);
+        return nextProfile;
+    }, []);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return undefined;
+        }
+
+        const timer = window.setTimeout(() => {
+            refreshProfile().catch(() => setProfile(null));
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [isAuthenticated, refreshProfile]);
 
     useEffect(() => {
         const revision = sessionRevision.current;
@@ -75,6 +94,7 @@ const AuthProvider = ({ children }) => {
             sessionRevision.current += 1;
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             setIsAuthenticated(false);
+            setProfile(null);
             setIsInitializing(false);
         };
 
@@ -91,6 +111,7 @@ const AuthProvider = ({ children }) => {
             // A token that is already dead on arrival is not a session.
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             setIsAuthenticated(false);
+            setProfile(null);
             setIsInitializing(false);
             return;
         }
@@ -115,6 +136,7 @@ const AuthProvider = ({ children }) => {
         } finally {
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             setIsAuthenticated(false);
+            setProfile(null);
             setIsInitializing(false);
             setIsLoggingOut(false);
         }
@@ -122,7 +144,7 @@ const AuthProvider = ({ children }) => {
 
     return (
         <AuthContext.Provider
-            value={{ isAuthenticated, isInitializing, setIsAuthenticated, login, logout, isLoggingOut }}
+            value={{ isAuthenticated, isInitializing, setIsAuthenticated, login, logout, isLoggingOut, profile, setProfile, refreshProfile }}
         >
             {children}
         </AuthContext.Provider>
