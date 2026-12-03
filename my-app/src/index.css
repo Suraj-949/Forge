@@ -2,10 +2,9 @@
 
 /*
  * Design philosophy:
- * - Soft charcoal backgrounds instead of pure black.
- * - Muted surfaces with subtle visual separation.
- * - Warm off-white typography.
- * - Neutral primary actions.
+ * - Layered black and charcoal surfaces in dark mode.
+ * - Crisp white and neutral gray typography.
+ * - Monochrome primary actions with clear surface elevation.
  * - Soft, earthy priority colors.
  * - Green reserved for success and positive progress.
  *
@@ -20,16 +19,15 @@
     /* ========================================================
        1. PRIMARY ACCENT
        ========================================================
-       Neutral off-white instead of bright orange.
-       Used for primary buttons, active elements and highlights.
+       Neutral white accent for primary actions, active elements and highlights.
     */
 
-    --color-primary: #e6e5e3;
+    --color-primary: #f4f4f5;
     --color-primary-hover: #ffffff;
-    --color-primary-active: #c9c7c3;
-    --color-primary-soft: #ffffff0d;
-    --color-primary-border: #454545;
-    --color-primary-contrast: #191919;
+    --color-primary-active: #d4d4d8;
+    --color-primary-soft: #ffffff12;
+    --color-primary-border: #52525b;
+    --color-primary-contrast: #111113;
 
 
     /* ========================================================
@@ -40,16 +38,16 @@
     */
 
     /* High priority — muted terracotta */
-    --color-high-soft: #4a2925;
-    --color-high-text: #e68b79;
+    --color-high-soft: #3b3b3f;
+    --color-high-text: #f4f4f5;
 
     /* Medium priority — muted warm yellow */
-    --color-medium-soft: #4a3b24;
-    --color-medium-text: #e5bd73;
+    --color-medium-soft: #303034;
+    --color-medium-text: #d4d4d8;
 
     /* Low priority — muted sage green */
-    --color-low-soft: #293d35;
-    --color-low-text: #83b99a;
+    --color-low-soft: #203b35;
+    --color-low-text: #81d2ae;
 
 
     /* ========================================================
@@ -58,10 +56,10 @@
        Green represents completed tasks, success and progress.
     */
 
-    --color-secondary: #529e72;
-    --color-secondary-hover: #63ae82;
-    --color-secondary-soft: #529e721a;
-    --color-secondary-border: #315e43;
+    --color-secondary: #54c995;
+    --color-secondary-hover: #71d9aa;
+    --color-secondary-soft: #54c9951a;
+    --color-secondary-border: #28664f;
     --color-secondary-contrast: #ffffff;
 
 
@@ -71,10 +69,10 @@
        Used for destructive actions, errors and warnings.
     */
 
-    --color-danger: #e06c65;
-    --color-danger-hover: #ef8178;
-    --color-danger-soft: #e06c651a;
-    --color-danger-border: #633632;
+    --color-danger: #ff7c7c;
+    --color-danger-hover: #ff9693;
+    --color-danger-soft: #ff7c7c1a;
+    --color-danger-border: #713c46;
     --color-danger-contrast: #ffffff;
 
 
@@ -86,22 +84,22 @@
     */
 
     /* Main application background */
-    --color-background: #191919;
+    --color-background: #0d0d0f;
 
     /* Sidebar — slightly darker than main background */
-    --color-sidebar: #1e1e1e;
+    --color-sidebar: #111113;
 
     /* Standard cards and content containers */
-    --color-surface: #292929;
+    --color-surface: #18181b;
 
     /* Elevated cards, dropdowns and hoverable panels */
-    --color-surface-raised: #2e2e2e;
+    --color-surface-raised: #202023;
 
     /* Modals, popovers and floating overlays */
-    --color-surface-overlay: #363636;
+    --color-surface-overlay: #29292e;
 
     /* Inputs and form fields */
-    --color-surface-input: #242424;
+    --color-surface-input: #141416;
 
 
     /* ========================================================
@@ -110,11 +108,11 @@
        Low-contrast borders to avoid a boxed-in appearance.
     */
 
-    --color-border: #383838;
-    --color-border-strong: #484848;
+    --color-border: #2b2b30;
+    --color-border-strong: #414148;
 
     /* Keyboard focus and accessibility indicator */
-    --color-border-focus: #b0afab;
+    --color-border-focus: #d4d4d8;
 
 
     /* ========================================================
@@ -125,16 +123,16 @@
     */
 
     /* Primary headings and important content */
-    --color-content: #e6e5e3;
+    --color-content: #f4f4f5;
 
     /* Secondary descriptions and supporting text */
-    --color-content-muted: #aaa9a5;
+    --color-content-muted: #b4b4bb;
 
     /* Timestamps, placeholders and subtle labels */
-    --color-content-subtle: #85847f;
+    --color-content-subtle: #898990;
 
     /* Text on light-colored buttons */
-    --color-content-inverse: #191919;
+    --color-content-inverse: #111113;
 
 
     /* ========================================================
@@ -167,17 +165,17 @@
 :root[data-theme="light"] {
     color-scheme: light;
 
-    --color-primary: #292b2e;
-    --color-primary-hover: #111315;
-    --color-primary-active: #44474b;
-    --color-primary-soft: #292b2e0d;
-    --color-primary-border: #c8c9cb;
+    --color-primary: #202023;
+    --color-primary-hover: #09090b;
+    --color-primary-active: #3f3f46;
+    --color-primary-soft: #2020230d;
+    --color-primary-border: #c4c4ca;
     --color-primary-contrast: #ffffff;
 
-    --color-high-soft: #f8e9e5;
-    --color-high-text: #a34737;
-    --color-medium-soft: #f7f0df;
-    --color-medium-text: #8b681d;
+    --color-high-soft: #ededf0;
+    --color-high-text: #27272a;
+    --color-medium-soft: #f2f2f4;
+    --color-medium-text: #52525b;
     --color-low-soft: #e7f1eb;
     --color-low-text: #39724f;
 
@@ -193,20 +191,20 @@
     --color-danger-border: #e5b5b1;
     --color-danger-contrast: #ffffff;
 
-    --color-background: #f5f5f3;
-    --color-sidebar: #fffffff4;
+    --color-background: #f7f7f8;
+    --color-sidebar: #ffffff;
     --color-surface: #ffffff;
-    --color-surface-raised: #fafaf9;
-    --color-surface-overlay: #efefed;
+    --color-surface-raised: #fafafa;
+    --color-surface-overlay: #f0f0f2;
     --color-surface-input: #ffffff;
 
-    --color-border: #e4e4e1;
-    --color-border-strong: #cecfcb;
-    --color-border-focus: #65686c;
+    --color-border: #e4e4e7;
+    --color-border-strong: #c9c9cf;
+    --color-border-focus: #52525b;
 
-    --color-content: #2e2e2e;
-    --color-content-muted: #66686c;
-    --color-content-subtle: #85878a;
+    --color-content: #222225;
+    --color-content-muted: #5f5f67;
+    --color-content-subtle: #85858d;
     --color-content-inverse: #ffffff;
 }
 

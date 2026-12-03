@@ -109,7 +109,7 @@ const Sidebar = ({ badges = {}, onClose }) => {
             </div>
 
             {/* Primary nav */}
-            <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-1">
+            <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-1 pt-5">
                 {PRIMARY_NAV.map((item) => (
                     <NavItem key={item.id} item={item} badge={badges[item.id]} />
                 ))}

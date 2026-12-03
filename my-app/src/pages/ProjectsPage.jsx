@@ -15,7 +15,7 @@ import { useGoals } from '../hooks/useGoals'
 import { errorMessage } from '../hooks/useResource'
 import { PROJECT_COLOURS, PROJECT_COLOUR_FALLBACK } from '../constants/projectMeta'
 import { toDateInputValue } from '../utils/dates'
-import { Pencil, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { Pencil, Archive, ArchiveRestore, Trash2, Plus } from 'lucide-react'
 
 /*
  * Create/edit form for a project.
@@ -170,13 +170,7 @@ const ProjectsPage = () => {
     )
 
     return (
-        <AppShell
-            onCreate={() => {
-                setEditing(null)
-                setFormOpen(true)
-            }}
-            createLabel="New Project"
-        >
+        <AppShell>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -196,6 +190,19 @@ const ProjectsPage = () => {
                 <span className="ml-auto text-[11px] tabular-nums text-content-subtle">
                     {projects.length} projects
                 </span>
+                {!archived && (
+                    <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                            setEditing(null)
+                            setFormOpen(true)
+                        }}
+                    >
+                        <Plus className="h-3.5 w-3.5" />
+                        New Project
+                    </Button>
+                )}
             </div>
 
             {isLoading ? (

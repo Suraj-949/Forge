@@ -15,7 +15,7 @@ import { useGoals, useGoalActions } from '../hooks/useGoals'
 import { errorMessage } from '../hooks/useResource'
 import { GOAL_STATUSES, GOAL_STATUS_LABELS, GOAL_STATUS_VARIANTS } from '../constants/goalMeta'
 import { toDateInputValue } from '../utils/dates'
-import { Target, Pencil, Trash2 } from 'lucide-react'
+import { Target, Pencil, Trash2, Plus } from 'lucide-react'
 
 const GoalForm = ({ open, initial, onClose, onSubmit }) => {
     const [title, setTitle] = useState(initial?.title ?? '')
@@ -143,13 +143,7 @@ const GoalsPage = () => {
     }, [])
 
     return (
-        <AppShell
-            onCreate={() => {
-                setEditing(null)
-                setFormOpen(true)
-            }}
-            createLabel="New Goal"
-        >
+        <AppShell>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -171,6 +165,17 @@ const GoalsPage = () => {
                 ))}
 
                 <span className="ml-auto text-[11px] tabular-nums text-content-subtle">{goals.length} goals</span>
+                <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                        setEditing(null)
+                        setFormOpen(true)
+                    }}
+                >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Goal
+                </Button>
             </div>
 
             {isLoading ? (
