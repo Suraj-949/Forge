@@ -3,6 +3,66 @@ import { useResource, errorMessage } from './useResource'
 import * as tasksApi from '../services/tasks'
 import { toViewTasks, toViewTask } from '../utils/taskAdapter'
 
+const TASKS_UPDATED_EVENT = 'forge:tasks-updated'
+const TASK_EVENT_FIELDS = ['status', 'deadline', 'completedAt', 'title', 'description', 'priority', 'category', 'subtasks']
+const hasTaskEventData = (task) =>
+    Boolean(
+        task &&
+        (task._id ?? task.id) &&
+        typeof task.status === 'string' &&
+        Object.prototype.hasOwnProperty.call(task, 'deadline') &&
+        Object.prototype.hasOwnProperty.call(task, 'completedAt')
+    )
+
+const taskFieldValue = (task, field) => {
+    const value = task?.[field]
+
+    if (field === 'deadline' || field === 'completedAt') {
+        return value ? new Date(value).getTime() : null
+    }
+
+    if (field === 'subtasks') {
+        return JSON.stringify(value ?? [])
+    }
+
+    if (field === 'title' || field === 'description' || field === 'category') {
+        return value ?? ''
+    }
+
+    return value ?? null
+}
+
+const changedTaskFields = (previousTask, task) => {
+    if (!previousTask || !task) return null
+
+    return TASK_EVENT_FIELDS.filter(
+        (field) => taskFieldValue(previousTask, field) !== taskFieldValue(task, field)
+    )
+}
+
+export const publishTaskMutation = ({ type, task, previousTask, nextTask } = {}) => {
+    const completeMutation =
+        (type === 'created' || type === 'deleted') &&
+        hasTaskEventData(task) &&
+        (nextTask == null || hasTaskEventData(nextTask))
+    const completeUpdate =
+        type === 'updated' &&
+        hasTaskEventData(task) &&
+        hasTaskEventData(previousTask) &&
+        (nextTask == null || hasTaskEventData(nextTask))
+    const detail = completeMutation || completeUpdate
+        ? {
+              type,
+              task,
+              previousTask,
+              nextTask,
+              changedFields: completeUpdate ? changedTaskFields(previousTask, task) : undefined,
+          }
+        : { type: 'unknown' }
+
+    window.dispatchEvent(new CustomEvent(TASKS_UPDATED_EVENT, { detail }))
+}
+
 /*
  * Tasks, with the server doing the filtering.
  *
@@ -92,17 +152,22 @@ export const useTaskActions = () => {
     const create = useCallback(async (body) => {
         try {
             const result = await tasksApi.create(body)
-            window.dispatchEvent(new Event('forge:tasks-updated'))
+            publishTaskMutation({ type: 'created', task: result?.task })
             return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not create the task'), { cause: error })
         }
     }, [])
 
-    const update = useCallback(async (id, body) => {
+    const update = useCallback(async (id, body, previousTask) => {
         try {
             const result = await tasksApi.update(id, body)
-            window.dispatchEvent(new Event('forge:tasks-updated'))
+            publishTaskMutation({
+                type: 'updated',
+                task: result?.task,
+                previousTask,
+                nextTask: result?.nextTask,
+            })
             return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not save the task'), { cause: error })
@@ -112,7 +177,7 @@ export const useTaskActions = () => {
     const remove = useCallback(async (id) => {
         try {
             const result = await tasksApi.remove(id)
-            window.dispatchEvent(new Event('forge:tasks-updated'))
+            publishTaskMutation({ type: 'deleted', task: result?.task })
             return result
         } catch (error) {
             throw new Error(errorMessage(error, 'Could not delete the task'), { cause: error })

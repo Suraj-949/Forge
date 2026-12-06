@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import LoadingRow from '../components/ui/LoadingRow'
 import EmptyState from '../components/ui/EmptyState'
 import Notice from '../components/ui/Notice'
@@ -11,7 +10,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useTask, useTaskActions } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { STATUS_LABELS, STATUS_VARIANTS, REMINDER_VARIANTS } from '../constants/taskMeta'
-import { formatEstimate } from '../utils/taskAdapter'
+import { formatEstimate, hasTaskResponse, toViewTask } from '../utils/taskAdapter'
 import { formatDue } from '../utils/taskAdapter'
 import { getReminder } from '../utils/dates'
 import { Trash2, ArrowLeft, Timer, Repeat, StickyNote } from 'lucide-react'
@@ -28,7 +27,7 @@ const TaskDetailPage = () => {
     const { id } = useParams()
     const navigate = useNavigate()
 
-    const { data: task, isLoading, error, refetch } = useTask(id)
+    const { data: task, isLoading, error, refetch, setData, clearError } = useTask(id)
     const { update, remove } = useTaskActions()
 
     const [notice, setNotice] = useState(null)
@@ -39,19 +38,30 @@ const TaskDetailPage = () => {
         setNotice({ tone: 'danger', title: fallback, body: errorMessage(err, 'The request was rejected.') })
     }, [])
 
+    const applyUpdatedTask = useCallback((result) => {
+        const updatedTask = result?.task
+        const updatedId = updatedTask?._id ?? updatedTask?.id
+
+        if (!hasTaskResponse(updatedTask) || String(updatedId) !== String(id)) return false
+
+        setData(toViewTask(updatedTask))
+        clearError()
+        return true
+    }, [id, setData, clearError])
+
     const toggleStatus = useCallback(async () => {
         if (!task) return
 
         const next = task.status === 'completed' ? 'pending' : 'completed'
 
         try {
-            await update(id, { status: next })
-            await refetch()
+            const result = await update(id, { status: next }, task)
+            if (!applyUpdatedTask(result)) await refetch()
         } catch (err) {
             await refetch()
             showError(err, 'Could not change the status')
         }
-    }, [task, id, update, refetch, showError])
+    }, [task, id, update, refetch, showError, applyUpdatedTask])
 
     /*
      * A subtask toggle is a write of the whole array, because subtasks are an embedded
@@ -69,8 +79,8 @@ const TaskDetailPage = () => {
             )
 
             try {
-                await update(id, { subtasks: next })
-                await refetch()
+                const result = await update(id, { subtasks: next }, task)
+                if (!applyUpdatedTask(result)) await refetch()
             } catch (err) {
                 await refetch()
                 showError(err, 'Could not save the subtask')
@@ -78,7 +88,7 @@ const TaskDetailPage = () => {
                 setSavingSubtask(null)
             }
         },
-        [task, id, update, refetch, showError]
+        [task, id, update, refetch, showError, applyUpdatedTask]
     )
 
     const deleteTask = useCallback(async () => {
@@ -102,7 +112,7 @@ const TaskDetailPage = () => {
      * task to show and so needs a banner that does not replace it.
      */
     return (
-        <AppShell>
+        <>
             <Link
                 to="/tasks"
                 className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-content-muted hover:text-content"
@@ -353,7 +363,7 @@ const TaskDetailPage = () => {
                 <span className="font-medium text-content">&ldquo;{task?.title}&rdquo;</span> will be
                 permanently removed. This cannot be undone.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

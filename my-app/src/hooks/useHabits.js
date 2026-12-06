@@ -67,7 +67,7 @@ export const useHabitsAnalytics = ({ from, to } = {}) => {
  * a day cannot accidentally stamp a second completion — the server deletes the row
  * instead of flagging it, which is what keeps the streak from drifting.
  */
-export const useHabitActions = (onChanged) => {
+export const useHabitActions = (onChanged, onCompletionChanged = onChanged) => {
     const create = useCallback(
         async (body) => {
             const result = await habitsApi.create(body)
@@ -83,17 +83,17 @@ export const useHabitActions = (onChanged) => {
             // `currentStreak` is the habit's own most recent state; a day that has already
             // been ticked has a row, and ticking it again is a no-op server-side.
             await habitsApi.tick(habit._id, { date, completed: true })
-            await onChanged?.()
+            await onCompletionChanged?.()
         },
-        [onChanged]
+        [onCompletionChanged]
     )
 
     const untick = useCallback(
         async (habit, date) => {
             await habitsApi.tick(habit._id, { date, completed: false })
-            await onChanged?.()
+            await onCompletionChanged?.()
         },
-        [onChanged]
+        [onCompletionChanged]
     )
 
     const update = useCallback(
@@ -125,9 +125,9 @@ export const useHabitActions = (onChanged) => {
     const remove = useCallback(
         async (id) => {
             await habitsApi.remove(id)
-            await onChanged?.()
+            await onCompletionChanged?.()
         },
-        [onChanged]
+        [onCompletionChanged]
     )
 
     return { create, toggle, untick, update, archive, restore, remove }

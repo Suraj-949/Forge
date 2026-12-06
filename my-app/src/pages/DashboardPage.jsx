@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStats, useStreak, useTasks, useTaskActions } from '../hooks/useTasks'
+import { useTasks, useTaskActions } from '../hooks/useTasks'
 import { useGoals } from '../hooks/useGoals'
-import AppShell from '../components/layout/AppShell'
+import { useShellData } from '../hooks/useShellData'
 import DashboardHeader from '../components/dashboard/DashboardHeader'
 import TodayProgress from '../components/dashboard/TodayProgress'
 import MetricCard from '../components/dashboard/MetricCard'
@@ -17,7 +17,7 @@ import Notice from '../components/ui/Notice'
 import Button from '../components/ui/Button'
 import { addLocalDaysKey, formatDateKey } from '../utils/dates'
 import { focusMinutesFor, focusMinutesForDays } from '../utils/focusStore'
-import { formatEstimate } from '../utils/taskAdapter'
+import { formatEstimate, hasTaskResponse, toViewTask } from '../utils/taskAdapter'
 import { CheckCircle2, Timer, Flame, Target } from 'lucide-react'
 
 const DAILY_FOCUS_TARGET_MINUTES = 240
@@ -40,16 +40,12 @@ const finishedOn = (task, dayKey) =>
 /*
  * Forge dashboard — the execution console.
  *
- * Every number is derived from a real source: the task list query (due on or before
- * today), the completed-tasks query (bucketed by completedAt for the week chart), the
- * streak and stats endpoints, active goals, and the local focus log the timer writes.
- * There is no seeded or placeholder figure anywhere on this page.
- *
- * Bounded task queries: the "due window" list drives progress,
- * notifications, toggling and the focus picker; the "recently completed" list drives the
- * weekly chart and the completion trend; a third query supplies completed tasks due today
- * for the Finished tab. Completed tasks with future deadlines would be invisible to a
- * deadline-windowed query alone.
+ * Every number is derived from a real source: the due-window list, the recently-completed
+ * list and the streak are owned by AppShell and read from context, while this page adds
+ * the "completed and due today" query for the Finished tab, active goals, and the local
+ * focus log the timer writes. Completed tasks with future deadlines would be invisible to
+ * a deadline-windowed query alone. There is no seeded or placeholder figure anywhere on
+ * this page.
  */
 const DashboardPage = () => {
     const navigate = useNavigate()
@@ -65,29 +61,35 @@ const DashboardPage = () => {
         )
     }, [todayKey])
 
-    const dueQuery = useMemo(() => ({ to: todayKey, limit: 100 }), [todayKey])
-    const completedQuery = useMemo(
-        () => ({ status: 'completed', limit: 100 }),
-        []
-    )
     const finishedTodayQuery = useMemo(
         () => ({ status: 'completed', from: todayKey, to: todayKey, limit: 100 }),
         [todayKey]
     )
 
-    const due = useTasks(dueQuery)
-    const completedRecent = useTasks(completedQuery)
-    const finishedToday = useTasks(finishedTodayQuery)
+    /*
+     * The due list, the completed list and the streak belong to AppShell, which fetches
+     * them for the sidebar badge and lends them here through context. Holding second
+     * copies issued a duplicate of `/tasks/fetch?to=today` and `/tasks/streak` on every
+     * dashboard load — and the stats copy was worse than duplicate: its value was never
+     * read, only its loading flag.
+     *
+     * The shell's completed list is sorted by completedAt desc, so it is also the right
+     * source for the week chart: the newest completions are guaranteed to be inside the
+     * limit, where a dateCreated-sorted copy could push this week's rows out.
+     */
     const {
-        isLoading: statsLoading,
-        refetch: refetchStats,
-    } = useStats()
+        dueTasks: due,
+        completedTasks: completedResource,
+        streak: streakResource,
+    } = useShellData()
+    const { streak, longestStreak, isLoading: streakLoading } = streakResource
+
     const {
-        streak,
-        longestStreak,
-        isLoading: streakLoading,
-        refetch: refetchStreak,
-    } = useStreak()
+        data: finishedTodayData,
+        isLoading: finishedTodayLoading,
+        refetch: refetchFinishedToday,
+        setData: setFinishedTodayData,
+    } = useTasks(finishedTodayQuery)
     const { goals, isLoading: goalsLoading } = useGoals({ status: 'active' })
     const { update } = useTaskActions()
 
@@ -103,12 +105,12 @@ const DashboardPage = () => {
         [due.data, todayKey]
     )
     const completedTasks = useMemo(
-        () => completedRecent.data?.tasks ?? [],
-        [completedRecent.data]
+        () => completedResource.data?.tasks ?? [],
+        [completedResource.data]
     )
     const finishedTodayTasks = useMemo(
-        () => finishedToday.data?.tasks ?? [],
-        [finishedToday.data]
+        () => finishedTodayData?.tasks ?? [],
+        [finishedTodayData]
     )
 
     /* ---- derived counts ---- */
@@ -226,28 +228,54 @@ const DashboardPage = () => {
 
     /* ---- mutations ---- */
 
-    const refreshAll = useCallback(
-        async () => {
-            // Task lists, stats and streak all move when a task is completed — refetching
-            // only the list would leave the sidebar badges and the streak card stale until
-            // the next navigation.
-            await Promise.all([
-                due.refetch(),
-                completedRecent.refetch(),
-                finishedToday.refetch(),
-                refetchStats(),
-                refetchStreak(),
-            ])
+    const syncFinishedToday = useCallback(
+        (updatedTask) => {
+            const taskId = updatedTask?._id ?? updatedTask?.id
+            const current = finishedTodayData
+
+            if (!hasTaskResponse(updatedTask) || !Array.isArray(current?.tasks)) {
+                return false
+            }
+
+            const viewTask = toViewTask(updatedTask)
+            const belongsInFinishedToday =
+                viewTask.status === 'completed' &&
+                Boolean(viewTask.deadline) &&
+                formatDateKey(viewTask.deadline) === todayKey
+            const alreadyListed = current.tasks.some(
+                (row) => String(row.id) === String(taskId)
+            )
+
+            if (belongsInFinishedToday && !alreadyListed && current.tasks.length >= 100) {
+                return false
+            }
+
+            setFinishedTodayData((state) => {
+                if (!Array.isArray(state?.tasks)) return state
+
+                const tasks = state.tasks.filter((row) => String(row.id) !== String(taskId))
+                if (belongsInFinishedToday) {
+                    tasks.push(viewTask)
+                    tasks.sort((left, right) =>
+                        (new Date(right.dateCreated ?? 0).getTime() || 0) -
+                        (new Date(left.dateCreated ?? 0).getTime() || 0)
+                    )
+                }
+
+                return { ...state, tasks }
+            })
+
+            return true
         },
-        [due, completedRecent, finishedToday, refetchStats, refetchStreak]
+        [finishedTodayData, setFinishedTodayData, todayKey]
     )
 
     const toggle = useCallback(
         async (task) => {
             const next = task.status === 'completed' ? 'pending' : 'completed'
 
-            // Optimistic so the checkbox responds on the same frame; the reload below
-            // makes it true. Without it the row flips and then flips back.
+            // Optimistic so the checkbox responds on the same frame; the response below
+            // reconciles it with the server. Without it the row flips and then flips back.
             due.setData((state) => ({
                 ...state,
                 tasks: (state?.tasks ?? []).map((row) =>
@@ -267,21 +295,22 @@ const DashboardPage = () => {
             }))
 
             try {
-                await update(task.id, { status: next })
-                await refreshAll()
+                const result = await update(task.id, { status: next }, task)
+                if (!syncFinishedToday(result?.task)) await refetchFinishedToday()
             } catch (error) {
                 // Not rolled back by hand: reloading restores whatever the server actually
                 // holds, which by definition cannot disagree with reality.
-                await refreshAll()
+                await refetchFinishedToday()
                 setActionError(error.message)
             }
         },
-        [update, due, refreshAll]
+        [update, due, refetchFinishedToday, syncFinishedToday]
     )
 
+    const dueLoading = due.isLoading && !due.data
     const loading = todayTab === 'finished'
-        ? finishedToday.isLoading && !finishedToday.data
-        : due.isLoading && !due.data
+        ? finishedTodayLoading && !finishedTodayData
+        : dueLoading
     // All, with no search, is the day's own list. An empty result there means nothing
     // is still due — not that a High Priority, In Progress, Finished, or search filter
     // failed to match.
@@ -289,7 +318,7 @@ const DashboardPage = () => {
         !loading && todayTab === 'all' && !taskSearch.trim() && visibleTasks.length === 0
 
     return (
-        <AppShell>
+        <>
             <div className="space-y-4">
                 {actionError && (
                     <Notice
@@ -318,7 +347,7 @@ const DashboardPage = () => {
                     <MetricCard
                         icon={CheckCircle2}
                         accent="secondary"
-                        value={statsLoading ? '—' : String(windowCounts.completed)}
+                        value={dueLoading ? '—' : String(windowCounts.completed)}
                         label="Tasks Completed"
                         badge={`+${weekCompletedCount}`}
                         badgeTone="secondary"
@@ -456,7 +485,7 @@ const DashboardPage = () => {
                 </div>
             </div>
 
-        </AppShell>
+        </>
     )
 }
 

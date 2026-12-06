@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import LoadingRow from '../components/ui/LoadingRow'
 import EmptyState from '../components/ui/EmptyState'
 import Notice from '../components/ui/Notice'
@@ -10,7 +9,7 @@ import TodayTaskRow from '../components/dashboard/TodayTaskRow'
 import { useTasks, useTaskActions } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { formatDateKey, MONTHS } from '../utils/dates'
-import { formatTotal, formatEstimate, toViewTasks } from '../utils/taskAdapter'
+import { formatTotal, formatEstimate, hasTaskResponse, toViewTask, toViewTasks } from '../utils/taskAdapter'
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
 
 /*
@@ -126,8 +125,24 @@ const PlannerPage = () => {
             }))
 
             try {
-                await update(current.id, { status: next })
-                await refetch()
+                const result = await update(current.id, { status: next }, current)
+                const updatedTask = result?.task
+
+                if (
+                    hasTaskResponse(updatedTask) &&
+                    String(updatedTask._id ?? updatedTask.id) === String(current.id) &&
+                    result?.nextTask == null
+                ) {
+                    const viewTask = toViewTask(updatedTask)
+                    setData((state) => ({
+                        ...state,
+                        tasks: (state?.tasks ?? []).map((task) =>
+                            String(task.id) === String(current.id) ? viewTask : task
+                        ),
+                    }))
+                } else {
+                    await refetch()
+                }
             } catch (err) {
                 await refetch()
                 setNotice({
@@ -141,7 +156,7 @@ const PlannerPage = () => {
     )
 
     return (
-        <AppShell>
+        <>
             <div className="pt-3">
             {notice && (
                 <div className="mb-3">
@@ -253,7 +268,7 @@ const PlannerPage = () => {
                 .
             </p>
             </div>
-        </AppShell>
+        </>
     )
 }
 

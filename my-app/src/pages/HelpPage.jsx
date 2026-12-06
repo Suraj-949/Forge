@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, CheckSquare, Focus, FolderKanban, LayoutDashboard, ListChecks } from 'lucide-react'
-import AppShell from '../components/layout/AppShell'
 
 const GUIDES = [
     {
@@ -42,7 +41,7 @@ const GUIDES = [
 ]
 
 const HelpPage = () => (
-    <AppShell>
+    <>
         <div className="mx-auto max-w-4xl space-y-5 pt-3">
             <header>
                 <h1 className="text-xl font-semibold tracking-tight text-content">Help &amp; Docs</h1>
@@ -78,7 +77,7 @@ const HelpPage = () => (
                 </div>
             </section>
         </div>
-    </AppShell>
+    </>
 )
 
 export default HelpPage

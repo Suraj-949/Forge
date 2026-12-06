@@ -106,6 +106,33 @@ export const formatTotal = (tasks) => formatEstimate(sumEstimates(tasks));
  */
 export const matchTaskId = (task, id) => String(task.id ?? task._id) === String(id);
 
+export const hasTaskResponse = (task) =>
+    Boolean(
+        task &&
+        (task._id ?? task.id) &&
+        typeof task.title === 'string' &&
+        typeof task.status === 'string' &&
+        typeof task.priority === 'string' &&
+        typeof task.category === 'string' &&
+        (task.estimateMinutes == null || typeof task.estimateMinutes === 'number') &&
+        (task.subtasks == null || Array.isArray(task.subtasks)) &&
+        [
+            'deadline',
+            'completedAt',
+            'estimateMinutes',
+            'subtasks',
+            'description',
+            'notes',
+            'tags',
+            'recurrence',
+            'actualMinutes',
+            'projectId',
+            'goalId',
+            'milestoneId',
+            'dateCreated',
+        ].every((field) => Object.prototype.hasOwnProperty.call(task, field))
+    );
+
 export const toViewTask = (task) => ({
     id: task._id ?? task.id,
     title: task.title,
@@ -126,6 +153,7 @@ export const toViewTask = (task) => ({
     description: task.description ?? '',
     notes: task.notes ?? '',
     deadline: task.deadline ?? null,
+    dateCreated: task.dateCreated ?? null,
     actualMinutes: task.actualMinutes ?? null,
     recurrence: task.recurrence ?? null,
     projectId: task.projectId ?? null,

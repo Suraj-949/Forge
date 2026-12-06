@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import EmptyState from '../components/ui/EmptyState'
 import LoadingRow from '../components/ui/LoadingRow'
 import Notice from '../components/ui/Notice'
@@ -15,7 +14,7 @@ import { useTasks, useTaskActions, useStats } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { PROJECT_COLOUR_FALLBACK } from '../constants/projectMeta'
 import { toDateInputValue } from '../utils/dates'
-import { toViewTasks } from '../utils/taskAdapter'
+import { hasTaskResponse, toViewTask, toViewTasks } from '../utils/taskAdapter'
 import { ArrowLeft, Archive, ArchiveRestore, Trash2, ListTodo, CheckCircle2 } from 'lucide-react'
 
 /*
@@ -69,8 +68,26 @@ const ProjectDetailPage = () => {
             }))
 
             try {
-                await update(current.id, { status: next })
-                await Promise.all([refetchTasks(), refetchStats()])
+                const result = await update(current.id, { status: next }, current)
+                const updatedTask = result?.task
+
+                if (
+                    hasTaskResponse(updatedTask) &&
+                    String(updatedTask._id ?? updatedTask.id) === String(current.id) &&
+                    result?.nextTask == null
+                ) {
+                    const viewTask = toViewTask(updatedTask)
+                    setTasks((state) => ({
+                        ...state,
+                        tasks: (state?.tasks ?? []).map((task) =>
+                            String(task.id) === String(current.id) ? viewTask : task
+                        ),
+                    }))
+                } else {
+                    await refetchTasks()
+                }
+
+                await refetchStats()
             } catch (err) {
                 await Promise.all([refetchTasks(), refetchStats()])
                 showError(err, 'Could not save that change')
@@ -97,7 +114,7 @@ const ProjectDetailPage = () => {
     const associatedGoal = goals.find((goal) => String(goal._id) === String(project?.goalId))
 
     return (
-        <AppShell>
+        <>
             <Link
                 to="/projects"
                 className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-content-muted hover:text-content"
@@ -255,7 +272,7 @@ const ProjectDetailPage = () => {
                 <span className="font-medium text-content">&ldquo;{project?.title}&rdquo;</span> will be
                 deleted. Tasks that belong to it are unlinked, not deleted.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

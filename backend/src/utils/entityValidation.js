@@ -6,6 +6,8 @@ const {
     HABIT_CADENCES,
     MAX_TITLE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
+    MAX_SUBTASK_TITLE_LENGTH,
+    MAX_SUBTASK_COUNT,
 } = require('../constants');
 
 
@@ -272,6 +274,22 @@ function validateHabitPayload(body, { partial = false } = {}) {
     }
 
     dateField(body, value, errors, 'archivedAt', 'Archived at');
+
+    if (body.subtasks !== undefined) {
+        if (!Array.isArray(body.subtasks)) {
+            errors.push('Subtasks must be a list');
+        } else if (body.subtasks.length > MAX_SUBTASK_COUNT) {
+            errors.push(`A habit can have at most ${MAX_SUBTASK_COUNT} subtasks`);
+        } else {
+            value.subtasks = body.subtasks.map((subtask, index) => {
+                const title = typeof subtask === 'string' ? subtask.trim() : String(subtask?.title ?? '').trim();
+                if (!title || title.length > MAX_SUBTASK_TITLE_LENGTH) {
+                    errors.push(`Subtask ${index + 1} must have a title of 1 to ${MAX_SUBTASK_TITLE_LENGTH} characters`);
+                }
+                return { title, completed: typeof subtask === 'object' && Boolean(subtask?.completed) };
+            });
+        }
+    }
 
     return { value, errors };
 }

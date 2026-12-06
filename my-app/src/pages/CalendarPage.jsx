@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import LoadingRow from '../components/ui/LoadingRow'
 import EmptyState from '../components/ui/EmptyState'
 import Notice from '../components/ui/Notice'
@@ -8,7 +7,7 @@ import Button from '../components/ui/Button'
 import Checkbox from '../components/ui/Checkbox'
 import { useTasks, useTaskActions } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
-import { toViewTasks } from '../utils/taskAdapter'
+import { hasTaskResponse, toViewTask, toViewTasks } from '../utils/taskAdapter'
 import { CATEGORY_LABELS } from '../constants/taskMeta'
 import { formatDateKey, MONTHS } from '../utils/dates'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -102,8 +101,24 @@ const CalendarPage = () => {
             }))
 
             try {
-                await update(current.id, { status: next })
-                await refetch()
+                const result = await update(current.id, { status: next }, current)
+                const updatedTask = result?.task
+
+                if (
+                    hasTaskResponse(updatedTask) &&
+                    String(updatedTask._id ?? updatedTask.id) === String(current.id) &&
+                    result?.nextTask == null
+                ) {
+                    const viewTask = toViewTask(updatedTask)
+                    setData((state) => ({
+                        ...state,
+                        tasks: (state?.tasks ?? []).map((task) =>
+                            String(task.id) === String(current.id) ? viewTask : task
+                        ),
+                    }))
+                } else {
+                    await refetch()
+                }
             } catch (err) {
                 await refetch()
                 setNotice({
@@ -119,7 +134,7 @@ const CalendarPage = () => {
     const selectedTasks = selected ? (cells.find((cell) => cell?.key === selected)?.tasks ?? []) : []
 
     return (
-        <AppShell>
+        <>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -275,7 +290,7 @@ const CalendarPage = () => {
                     )}
                 </>
             )}
-        </AppShell>
+        </>
     )
 }
 

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import AppShell from '../components/layout/AppShell'
 import Filters from '../components/tasks/Filters'
 import TaskList from '../components/tasks/TaskList'
 import TaskBoard from '../components/tasks/TaskBoard'
@@ -9,14 +8,14 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Notice from '../components/ui/Notice'
 import { SEED } from '../data/seedTasks'
 import { filterTasks } from '../utils/filterTasks'
-import { matchTaskId, toViewTasks, formatTotal, parseEstimate } from '../utils/taskAdapter'
+import { hasTaskResponse, matchTaskId, toViewTasks, formatTotal, parseEstimate } from '../utils/taskAdapter'
 import { toRecurrence } from '../constants/taskMeta'
 import { list, create, update, remove } from '../services/tasks'
+import { publishTaskMutation } from '../hooks/useTasks'
 import { useAuth } from '../hooks/useAuth'
 import { LoaderCircle } from 'lucide-react'
 
 const TABS = ['all', 'today', 'upcoming', 'completed']
-
 // The server caps a single page at 100 rows; the list needs the whole set for the
 // client-side tabs and counts, so anything larger is pulled through in chunks.
 const PAGE_CHUNK = 100
@@ -56,6 +55,65 @@ const TasksPage = () => {
     const [pendingDelete, setPendingDelete] = useState(null)
 
     const setFilter = (key) => (value) => setFilters((current) => ({ ...current, [key]: value }))
+
+    const applyTaskResponses = useCallback((records, existingTaskId) => {
+        if (
+            !Array.isArray(records) ||
+            records.length === 0 ||
+            records.some((task) => task != null && !hasTaskResponse(task))
+        ) {
+            return false
+        }
+
+        const validRecords = records.filter(Boolean)
+        if (validRecords.length === 0) return false
+        if (
+            existingTaskId != null &&
+            !tasks.some((task) => matchTaskId(task, existingTaskId))
+        ) {
+            return false
+        }
+
+        const views = toViewTasks(validRecords)
+
+        setTasks((current) => {
+            const next = [...current]
+
+            for (const task of views) {
+                const index = next.findIndex((row) => matchTaskId(row, task.id))
+                if (index >= 0) next[index] = task
+                else next.unshift(task)
+            }
+
+            return next
+        })
+        setSource('live')
+        setNotice(null)
+
+        return true
+    }, [tasks])
+
+    const applyDeletedTask = useCallback((task) => {
+        if (!hasTaskResponse(task)) return false
+
+        const id = task._id ?? task.id
+        const remaining = tasks.filter((row) => !matchTaskId(row, id))
+        setTasks(remaining)
+
+        if (remaining.length === 0) {
+            setSource('empty')
+            setNotice({
+                tone: 'info',
+                title: 'No tasks yet',
+                body: 'This account has nothing stored, so nothing is loaded. Create your first task to get started.',
+            })
+        } else {
+            setSource('live')
+            setNotice(null)
+        }
+
+        return true
+    }, [tasks])
 
     /*
      * A genuine empty account is left empty, with an invitation to create something. Falling
@@ -158,16 +216,36 @@ const TasksPage = () => {
     }, [])
 
     /*
-     * Writes a change to the server and reloads, so the list shows what was stored rather
-     * than what was optimistically assumed.
+     * Writes a change to the server and applies its canonical response. A collection
+     * reload remains the fallback if the response or current list is ambiguous.
      */
     const patchTask = useCallback(
-        async (id, patch, fallback) => {
+        async (id, patch, fallback, previousTask) => {
             if (source !== 'live') return
 
             try {
-                await update(id, patch)
-                await fetchTasks()
+                const result = await update(id, patch)
+                const completeResponse =
+                    hasTaskResponse(result?.task) &&
+                    (result?.nextTask == null || hasTaskResponse(result.nextTask))
+
+                if (completeResponse) {
+                    publishTaskMutation({
+                        type: 'updated',
+                        task: result.task,
+                        previousTask,
+                        nextTask: result.nextTask,
+                    })
+                } else {
+                    publishTaskMutation({})
+                }
+
+                if (
+                    !completeResponse ||
+                    !applyTaskResponses([result?.task, result?.nextTask], id)
+                ) {
+                    await fetchTasks()
+                }
             } catch (error) {
                 // Not rolled back by hand: reloading restores whatever the server actually
                 // holds, which by definition cannot disagree with reality.
@@ -175,7 +253,7 @@ const TasksPage = () => {
                 showError(error, fallback)
             }
         },
-        [source, fetchTasks, showError]
+        [source, fetchTasks, showError, applyTaskResponses]
     )
 
     const toggleAndPersist = useCallback(
@@ -200,7 +278,8 @@ const TasksPage = () => {
                 {
                     title: next === 'completed' ? 'Could not complete the task' : 'Could not reopen the task',
                     body: 'The change was not saved, so the list was reloaded from the server.',
-                }
+                },
+                current
             )
         },
         [source, tasks, patchTask]
@@ -228,7 +307,8 @@ const TasksPage = () => {
                 {
                     title: 'Could not start focus',
                     body: 'The status was not saved, so the list was reloaded from the server.',
-                }
+                },
+                current
             )
         },
         [source, tasks, patchTask]
@@ -272,16 +352,44 @@ const TasksPage = () => {
         const isEdit = panelMode === 'edit'
 
         try {
+            let result
+
             if (isEdit && editingTask) {
-                await update(editingTask.id, payload)
+                result = await update(editingTask.id, payload, editingTask)
             } else {
-                await create(payload)
+                result = await create(payload)
+            }
+
+            const completeResponse =
+                hasTaskResponse(result?.task) &&
+                (result?.nextTask == null || hasTaskResponse(result.nextTask))
+            if (completeResponse) {
+                publishTaskMutation(
+                    isEdit
+                        ? {
+                              type: 'updated',
+                              task: result.task,
+                              previousTask: editingTask,
+                              nextTask: result.nextTask,
+                          }
+                        : { type: 'created', task: result.task, nextTask: result.nextTask }
+                )
+            } else {
+                publishTaskMutation({})
             }
 
             setPanelMode('create')
             setEditingTask(null)
             setPanelOpen(false)
-            await fetchTasks()
+            if (
+                !completeResponse ||
+                !applyTaskResponses(
+                    [result?.task, result?.nextTask],
+                    isEdit ? editingTask.id : undefined
+                )
+            ) {
+                await fetchTasks()
+            }
         } catch (error) {
             setNotice({
                 tone: 'danger',
@@ -300,9 +408,18 @@ const TasksPage = () => {
         if (!target) return
 
         try {
-            await remove(target.id)
+            const result = await remove(target.id)
+            const completeResponse = hasTaskResponse(result?.task)
+            if (completeResponse) {
+                publishTaskMutation({ type: 'deleted', task: result.task })
+            } else {
+                publishTaskMutation({})
+            }
+
             setPendingDelete(null)
-            await fetchTasks()
+            if (!applyDeletedTask(result?.task)) {
+                await fetchTasks()
+            }
         } catch (error) {
             setPendingDelete(null)
             showError(error, {
@@ -338,7 +455,7 @@ const TasksPage = () => {
     )
 
     return (
-        <AppShell>
+        <>
             <div className="space-y-3">
                     {/* Page heading */}
                     <div className="mb-3">
@@ -478,7 +595,7 @@ const TasksPage = () => {
                 <span className="font-medium text-content">&ldquo;{pendingDelete?.title}&rdquo;</span> will
                 be permanently removed, along with its subtasks. This cannot be undone.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import EmptyState from '../components/ui/EmptyState'
 import LoadingRow from '../components/ui/LoadingRow'
 import Notice from '../components/ui/Notice'
@@ -17,7 +16,7 @@ import { useProjects } from '../hooks/useProjects'
 import { errorMessage } from '../hooks/useResource'
 import { GOAL_STATUS_LABELS, GOAL_STATUS_VARIANTS } from '../constants/goalMeta'
 import { formatDateKey, toDateInputValue } from '../utils/dates'
-import { toViewTasks } from '../utils/taskAdapter'
+import { hasTaskResponse, toViewTask, toViewTasks } from '../utils/taskAdapter'
 import { ArrowLeft, Trash2, Plus, ListTodo, Target, Pencil } from 'lucide-react'
 
 /*
@@ -108,8 +107,26 @@ const GoalDetailPage = () => {
             }))
 
             try {
-                await updateTask(current.id, { status: next })
-                await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
+                const result = await updateTask(current.id, { status: next }, current)
+                const updatedTask = result?.task
+
+                if (
+                    hasTaskResponse(updatedTask) &&
+                    String(updatedTask._id ?? updatedTask.id) === String(current.id) &&
+                    result?.nextTask == null
+                ) {
+                    const viewTask = toViewTask(updatedTask)
+                    setTasks((state) => ({
+                        ...state,
+                        tasks: (state?.tasks ?? []).map((task) =>
+                            String(task.id) === String(current.id) ? viewTask : task
+                        ),
+                    }))
+                } else {
+                    await refetchTasks()
+                }
+
+                await Promise.all([refetchMilestones(), refetch()])
             } catch (err) {
                 await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
                 showError(err, 'Could not save that change')
@@ -127,16 +144,52 @@ const GoalDetailPage = () => {
         try {
             const now = new Date()
             now.setHours(12, 0, 0, 0)
-            await createTask({ title, deadline: now.toISOString(), category: 'personal', priority: 'medium', goalId: id, milestoneId: milestone._id })
+            const result = await createTask({ title, deadline: now.toISOString(), category: 'personal', priority: 'medium', goalId: id, milestoneId: milestone._id })
             setQuickTaskTitle((current) => ({ ...current, [milestone._id]: '' }))
-            await Promise.all([refetchTasks(), refetchMilestones(), refetch()])
+            const createdTask = result?.task
+
+            if (
+                hasTaskResponse(createdTask) &&
+                Array.isArray(taskData?.tasks) &&
+                taskData.tasks.length < 100
+            ) {
+                const viewTask = toViewTask(createdTask)
+                setTasks((state) => {
+                    if (!Array.isArray(state?.tasks)) return state
+
+                    const existingIndex = state.tasks.findIndex(
+                        (task) => String(task.id) === String(viewTask.id)
+                    )
+                    const tasks = [...state.tasks]
+
+                    if (existingIndex >= 0) tasks[existingIndex] = viewTask
+                    else tasks.unshift(viewTask)
+
+                    return {
+                        ...state,
+                        tasks,
+                        meta: state.meta
+                            ? {
+                                  ...state.meta,
+                                  total:
+                                      (state.meta.total ?? state.tasks.length) +
+                                      (existingIndex < 0 ? 1 : 0),
+                              }
+                            : state.meta,
+                    }
+                })
+            } else {
+                await refetchTasks()
+            }
+
+            await Promise.all([refetchMilestones(), refetch()])
         } catch (err) {
             showError(err, 'Could not create the milestone task')
         }
     }
 
     return (
-        <AppShell>
+        <>
             <Link
                 to="/goals"
                 className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-content-muted hover:text-content"
@@ -386,7 +439,7 @@ const GoalDetailPage = () => {
                 <span className="font-medium text-content">&ldquo;{pendingMilestoneDelete?.title}&rdquo;</span>{' '}
                 will be removed, and the goal's progress will be recomputed without it.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

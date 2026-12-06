@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Moon, Sun, LogOut, Check } from 'lucide-react'
-import AppShell from '../components/layout/AppShell'
 import Button from '../components/ui/Button'
 import { useTheme } from '../useTheme'
 import { useAuth } from '../hooks/useAuth'
@@ -67,7 +66,7 @@ const SettingsPage = () => {
     }
 
     return (
-        <AppShell>
+        <>
             <div className="mx-auto max-w-3xl space-y-4 pt-3">
                 <section className="rounded-card border border-border bg-surface p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,7 +145,7 @@ const SettingsPage = () => {
                     </Button>
                 </section>
             </div>
-        </AppShell>
+        </>
     )
 }
 

@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import Modal from '../components/ui/Modal'
 import Input from '../components/ui/Input'
 import Label from '../components/ui/Label'
@@ -170,7 +169,7 @@ const ProjectsPage = () => {
     )
 
     return (
-        <AppShell>
+        <>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -344,7 +343,7 @@ const ProjectsPage = () => {
                 <span className="font-medium text-content">&ldquo;{pendingDelete?.title}&rdquo;</span> will be
                 deleted. Tasks that belong to it are unlinked, not deleted.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

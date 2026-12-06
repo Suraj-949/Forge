@@ -64,6 +64,28 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 // First so every subsequent log line and error response carries the id.
 app.use(requestIdMiddleware);
 
+/*
+ * TEMPORARY: per-request access log for tracking down the startup 429s.
+ *
+ * Registered before apiLimiter on purpose, so requests the limiter goes on to
+ * reject are logged too. Only path, IP, method and time are recorded — never
+ * bodies, cookies or auth headers. Delete once the burst is understood.
+ */
+app.use((req, res, next) => {
+    const path = req.originalUrl.split('?')[0];
+
+    if (path === '/api' || path.startsWith('/api/')) {
+        console.log({
+            path: req.originalUrl,
+            ip: req.ip,
+            method: req.method,
+            time: new Date().toISOString(),
+        });
+    }
+
+    next();
+});
+
 app.use('/api', apiLimiter);
 
 app.get('/api/health', (req, res) => {

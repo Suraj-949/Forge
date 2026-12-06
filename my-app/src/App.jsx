@@ -1,9 +1,10 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 
 import Register from './components/Register'
 import LandingPage from './pages/LandingPage'
 import AuthProvider from './AuthProvider'
 import PrivateRoute from './PrivateRoute'
+import AppShell from './components/layout/AppShell'
 import { ThemeProvider } from './ThemeProvider'
 
 import DashboardPage from './pages/DashboardPage'
@@ -25,6 +26,21 @@ import NotFound from './pages/NotFound'
 // to wrap it.
 const guarded = (element) => <PrivateRoute>{element}</PrivateRoute>
 
+/*
+ * The authenticated frame, rendered once for every guarded page; each page arrives
+ * through its Outlet.
+ *
+ * Every page used to wrap its own copy of AppShell, so navigating tore the shell down
+ * and rebuilt it — remounting the sidebar, the notification poll and the task-mutation
+ * listener, and reissuing their stats/streak/task queries on every route change. One
+ * layout instance means the shell (and its requests) survive navigation.
+ */
+const AppShellLayout = () => (
+    <AppShell>
+        <Outlet />
+    </AppShell>
+)
+
 function App() {
     return (
         <ThemeProvider>
@@ -35,25 +51,29 @@ function App() {
                 <Route path="/signup" element={<Register />} />
                 <Route path="/login" element={<Register />} />
 
-                <Route path="/dashboard" element={guarded(<DashboardPage />)} />
+                {/* Authenticated pages share one AppShell instance. */}
+                <Route element={guarded(<AppShellLayout />)}>
+                    <Route path="/dashboard" element={<DashboardPage />} />
 
-                <Route path="/tasks" element={guarded(<TasksPage />)} />
-                {/* The detail route sits before nothing else could shadow it; `:id` is the
-                    only segment pattern in this tree. */}
-                <Route path="/tasks/:id" element={guarded(<TaskDetailPage />)} />
+                    <Route path="/tasks" element={<TasksPage />} />
+                    {/* The detail route sits before nothing else could shadow it; `:id` is the
+                        only segment pattern in this tree. */}
+                    <Route path="/tasks/:id" element={<TaskDetailPage />} />
 
-                <Route path="/projects" element={guarded(<ProjectsPage />)} />
-                <Route path="/projects/:id" element={guarded(<ProjectDetailPage />)} />
+                    <Route path="/projects" element={<ProjectsPage />} />
+                    <Route path="/projects/:id" element={<ProjectDetailPage />} />
 
-                <Route path="/goals" element={guarded(<GoalsPage />)} />
-                <Route path="/goals/:id" element={guarded(<GoalDetailPage />)} />
+                    <Route path="/goals" element={<GoalsPage />} />
+                    <Route path="/goals/:id" element={<GoalDetailPage />} />
 
-                <Route path="/habits" element={guarded(<HabitsPage />)} />
-                <Route path="/planner" element={guarded(<PlannerPage />)} />
-                <Route path="/calendar" element={guarded(<CalendarPage />)} />
-                <Route path="/focus" element={guarded(<FocusPage />)} />
-                <Route path="/settings" element={guarded(<SettingsPage />)} />
-                <Route path="/help" element={guarded(<HelpPage />)} />
+                    <Route path="/habits" element={<HabitsPage />} />
+                    <Route path="/planner" element={<PlannerPage />} />
+                    <Route path="/calendar" element={<CalendarPage />} />
+                    <Route path="/focus" element={<FocusPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/help" element={<HelpPage />} />
+                </Route>
+
                 <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
                 {/*
                  * Legacy URLs from the pre-shell build. The create flow now lives in the

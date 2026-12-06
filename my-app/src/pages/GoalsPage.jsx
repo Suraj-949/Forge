@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import Modal from '../components/ui/Modal'
 import Input from '../components/ui/Input'
 import Label from '../components/ui/Label'
@@ -143,7 +142,7 @@ const GoalsPage = () => {
     }, [])
 
     return (
-        <AppShell>
+        <>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -292,7 +291,7 @@ const GoalsPage = () => {
                 <span className="font-medium text-content">&ldquo;{pendingDelete?.title}&rdquo;</span> and its
                 milestones will be deleted. Linked tasks are unlinked, not deleted.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 

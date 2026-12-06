@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import AppShell from '../components/layout/AppShell'
 import Button from '../components/ui/Button'
 import FocusSection from '../components/focus/FocusSection'
 import { useAuth } from '../hooks/useAuth'
@@ -42,7 +41,7 @@ const FocusPage = () => {
     }
 
     return (
-        <AppShell>
+        <>
             <FocusSection tasks={focusTasks} tasksLoading={focusTasksLoading} />
 
             <p className="mt-3 text-center text-[11px] text-content-subtle">
@@ -58,7 +57,7 @@ const FocusPage = () => {
                     Log out
                 </Button>
             </div>
-        </AppShell>
+        </>
     )
 }
 

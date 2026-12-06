@@ -43,6 +43,7 @@ export const useResource = (loader, { enabled = true, initial = null } = {}) => 
      * caller can show a spinner over data that is about to be replaced.
      */
     const reload = useCallback(() => load(), [load])
+    const clearError = useCallback(() => setError(null), [])
 
     useEffect(() => {
         // A disabled resource never starts a request. Its `isLoading` initial value is
@@ -57,7 +58,7 @@ export const useResource = (loader, { enabled = true, initial = null } = {}) => 
         return () => clearTimeout(timer)
     }, [enabled, load])
 
-    return { data, isLoading, error, refetch: reload, setData }
+    return { data, isLoading, error, refetch: reload, setData, clearError }
 }
 
 /*

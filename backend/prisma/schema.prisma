@@ -104,6 +104,7 @@ model Habit {
   title String
   cadence String @default("daily")
   targetPerPeriod Int @default(1)
+  subtasks Json?
   archivedAt DateTime?
   userId String @db.Uuid
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

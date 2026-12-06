@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import AppShell from '../components/layout/AppShell'
 import Modal from '../components/ui/Modal'
 import Input from '../components/ui/Input'
 import Label from '../components/ui/Label'
@@ -85,6 +84,11 @@ const HabitRow = ({ habit, doneToday, historyReady, onChanged, onEdit, onOpen, o
                         {HABIT_CADENCE_LABELS[habit.cadence] ?? habit.cadence} · target{' '}
                         {habit.targetPerPeriod}
                     </p>
+                    {(habit.subtasks ?? []).length > 0 && (
+                        <p className="mt-1 text-[11px] text-content-muted">
+                            {habit.subtasks.filter((item) => item.completed).length}/{habit.subtasks.length} subtasks complete
+                        </p>
+                    )}
                 </button>
 
                 <div className="flex shrink-0 items-center gap-3">
@@ -143,6 +147,8 @@ const HabitForm = ({ open, initial, onClose, onSubmit }) => {
     const [title, setTitle] = useState(initial?.title ?? '')
     const [cadence, setCadence] = useState(initial?.cadence ?? 'daily')
     const [target, setTarget] = useState(initial?.targetPerPeriod ?? 1)
+    const [subtasks, setSubtasks] = useState(() => (initial?.subtasks ?? []).map((item) => typeof item === 'string' ? { title: item, completed: false } : item))
+    const [draftSubtask, setDraftSubtask] = useState('')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
 
@@ -152,7 +158,7 @@ const HabitForm = ({ open, initial, onClose, onSubmit }) => {
         setError(null)
 
         try {
-            await onSubmit({ title: title.trim(), cadence, targetPerPeriod: Number(target) })
+            await onSubmit({ title: title.trim(), cadence, targetPerPeriod: Number(target), subtasks })
             onClose()
         } catch (err) {
             setError(errorMessage(err, 'Could not save the habit'))
@@ -219,6 +225,20 @@ const HabitForm = ({ open, initial, onClose, onSubmit }) => {
                             />
                         </div>
                     </div>
+                    <div className="space-y-2">
+                        <Label>Subtasks ({subtasks.length})</Label>
+                        {subtasks.map((item, index) => (
+                            <div key={`${item.title}-${index}`} className="flex items-center gap-2 text-xs">
+                                <Checkbox checked={Boolean(item.completed)} onChange={() => setSubtasks((current) => current.map((entry, i) => i === index ? { ...entry, completed: !entry.completed } : entry))} aria-label={`Complete ${item.title}`} />
+                                <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                                <button type="button" className="text-content-subtle hover:text-danger" onClick={() => setSubtasks((current) => current.filter((_, i) => i !== index))} aria-label={`Remove ${item.title}`}>Remove</button>
+                            </div>
+                        ))}
+                        <div className="flex gap-2">
+                            <Input size="sm" value={draftSubtask} onChange={(event) => setDraftSubtask(event.target.value)} placeholder="Add a subtask..." aria-label="New habit subtask" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (draftSubtask.trim()) { setSubtasks((current) => [...current, { title: draftSubtask.trim(), completed: false }]); setDraftSubtask('') } } }} />
+                            <Button type="button" size="sm" variant="subtle" disabled={!draftSubtask.trim()} onClick={() => { setSubtasks((current) => [...current, { title: draftSubtask.trim(), completed: false }]); setDraftSubtask('') }}>Add</Button>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="mt-4 flex justify-end gap-2">
@@ -264,13 +284,15 @@ const HabitsPage = () => {
         refetch: refetchAnalytics,
     } = useHabitsAnalytics({ from: analyticsFrom, to: todayKey })
 
-    // Every mutation — tick, create, archive, delete — refreshes both resources, so the
-    // progress bar, tracker and list can never disagree about the same completion.
+    const refreshList = useCallback(() => refetch(), [refetch])
+
+    // Completion changes and deletion affect both datasets. Metadata-only changes alter
+    // the habit list, but analytics are derived solely from completion rows.
     const refreshAll = useCallback(async () => {
         await Promise.all([refetch(), refetchAnalytics()])
     }, [refetch, refetchAnalytics])
 
-    const { create, update, archive, restore, remove } = useHabitActions(refreshAll)
+    const { create, update, archive, restore, remove } = useHabitActions(refreshList, refreshAll)
 
     const showError = useCallback((err, title) => {
         setNotice({ tone: 'danger', title, body: errorMessage(err, 'The request was rejected.') })
@@ -311,13 +333,7 @@ const HabitsPage = () => {
     const detailHabit = detail ? (habits.find((h) => h._id === detail._id) ?? detail) : null
 
     return (
-        <AppShell
-            onCreate={() => {
-                setEditing(null)
-                setFormOpen(true)
-            }}
-            createLabel="New Habit"
-        >
+        <>
             {notice && (
                 <div className="mb-3">
                     <Notice tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)}>
@@ -335,6 +351,7 @@ const HabitsPage = () => {
                 </Button>
 
                 <span className="ml-auto text-[11px] tabular-nums text-content-subtle">{habits.length} habits</span>
+                {!archived && <Button size="sm" variant="primary" onClick={() => { setEditing(null); setFormOpen(true) }}>New Habit</Button>}
             </div>
 
             {analyticsError && (
@@ -465,7 +482,7 @@ const HabitsPage = () => {
                 <span className="font-medium text-content">&ldquo;{pendingDelete?.title}&rdquo;</span> and its
                 entire completion history will be deleted. This cannot be undone.
             </ConfirmDialog>
-        </AppShell>
+        </>
     )
 }
 
