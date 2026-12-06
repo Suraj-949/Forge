@@ -1,55 +1,55 @@
-# Render blueprint — https://render.com/docs/blueprint-spec
-#
-# Deploy with: render blueprint launch   (or "New → Blueprint" in the dashboard)
-#
-# Two services: a Docker-based API and a static frontend. The frontend is served as
-# static files, so it has no server to attack and no Node runtime to keep patched.
-#
-# Before the first deploy, provide DATABASE_URL for your PostgreSQL database.
-# Render generates JWT_SECRET and links the API/frontend origins automatically.
-#
-# Vite inlines VITE_* variables at build time, so changing the API URL later requires
-# a frontend rebuild, not just a restart.
+  # Render blueprint — https://render.com/docs/blueprint-spec
+  #
+  # Deploy with: render blueprint launch   (or "New → Blueprint" in the dashboard)
+  #
+  # Two services: a Docker-based API and a static frontend. The frontend is served as
+  # static files, so it has no server to attack and no Node runtime to keep patched.
+  #
+  # Before the first deploy, provide DATABASE_URL for your PostgreSQL database.
+  # Render generates JWT_SECRET and links the API/frontend origins automatically.
+  #
+  # Vite inlines VITE_* variables at build time, so changing the API URL later requires
+  # a frontend rebuild, not just a restart.
 
-services:
-  - type: web
-    name: forge-api
-    runtime: docker
-    plan: free # Free instances can spin down after inactivity.
-    region: singapore
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: .
-    healthCheckPath: /api/health
-    # Render injects PORT; HOST must stay 0.0.0.0 for the proxy to reach the process.
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: HOST
-        value: 0.0.0.0
-      - key: CORS_ORIGINS
-        fromService:
-          type: web
-          name: forge-frontend
-          envVarKey: RENDER_EXTERNAL_URL
-      - key: DATABASE_URL
-        sync: false
-      - key: JWT_SECRET
-        generateValue: true # Render generates a secret; must still be >= 32 chars
-      - key: LOG_LEVEL
-        value: info
+  services:
+    - type: web
+      name: forge-api
+      runtime: docker
+      plan: free # Free instances can spin down after inactivity.
+      region: singapore
+      dockerfilePath: ./backend/Dockerfile
+      dockerContext: .
+      healthCheckPath: /api/health
+      # Render injects PORT; HOST must stay 0.0.0.0 for the proxy to reach the process.
+      envVars:
+        - key: NODE_ENV
+          value: production
+        - key: HOST
+          value: 0.0.0.0
+        - key: CORS_ORIGINS
+          fromService:
+            type: web
+            name: forge
+            envVarKey: RENDER_EXTERNAL_URL
+        - key: DATABASE_URL
+          sync: false
+        - key: JWT_SECRET
+          generateValue: true # Render generates a secret; must still be >= 32 chars
+        - key: LOG_LEVEL
+          value: info
 
-  - type: web
-    name: forge-frontend
-    runtime: static
-    buildCommand: npm ci && npm run build --workspace my-app
-    staticPublishPath: ./my-app/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_BASE_BACKEND_URL
-        fromService:
-          type: web
-          name: forge-api
-          envVarKey: RENDER_EXTERNAL_URL
+    - type: web
+      name: forge
+      runtime: static
+      buildCommand: npm ci && npm run build --workspace my-app
+      staticPublishPath: ./my-app/dist
+      routes:
+        - type: rewrite
+          source: /*
+          destination: /index.html
+      envVars:
+        - key: VITE_BASE_BACKEND_URL
+          fromService:
+            type: web
+            name: forge-api
+            envVarKey: RENDER_EXTERNAL_URL

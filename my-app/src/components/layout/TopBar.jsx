@@ -48,7 +48,7 @@ const TopBar = ({ notifications, title, subtitle, onOpenNav }) => {
 
                 <ThemeToggle />
 
-                <NotificationPanel items={notifications} />
+                <NotificationPanel key={profile?.id ?? 'anonymous'} items={notifications} userId={profile?.id} />
 
                 <span title={avatarName} aria-label={`Signed in as ${avatarName}`} className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-overlay text-[11px] font-bold text-content">
                     {initials}
