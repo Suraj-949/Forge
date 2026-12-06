@@ -2,12 +2,11 @@ import Badge from '../ui/Badge'
 import Checkbox from '../ui/Checkbox'
 import { CATEGORY_LABELS, STATUS_LABELS, STATUS_DOT } from '../../constants/taskMeta'
 import { Link } from 'react-router-dom'
-import { Timer, Play, Check, Pencil, Trash2 } from 'lucide-react'
+import { Timer, Check, Pencil, Trash2 } from 'lucide-react'
 import { GRID } from './taskLayout'
 
-const TaskRow = ({ task, onToggle, onStartFocus, onEdit, onDelete, canMutate = true }) => {
+const TaskRow = ({ task, onToggle, onEdit, onDelete, canMutate = true }) => {
     const completed = task.status === 'completed'
-    const focusing = task.status === 'in-progress'
 
     return (
         <div
@@ -53,16 +52,6 @@ const TaskRow = ({ task, onToggle, onStartFocus, onEdit, onDelete, canMutate = t
                     {task.project && <Link to={`/projects/${task.project._id}`} className="truncate text-primary hover:underline">Project: {task.project.title}</Link>}
                     {task.milestone && <span className="truncate">Milestone: {task.milestone.title}</span>}
 
-                    {focusing && !completed && (
-                        <button
-                            type="button"
-                            onClick={() => onStartFocus(task.id)}
-                            className="ml-1 inline-flex items-center gap-1 rounded-control bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-contrast transition hover:bg-primary-hover"
-                        >
-                            <Play className="h-2.5 w-2.5 fill-current" strokeWidth={0} />
-                            Start Focus
-                        </button>
-                    )}
                 </div>
             </div>
 

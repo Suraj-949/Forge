@@ -70,7 +70,6 @@ const TaskList = ({
     activeTasks,
     completedTasks,
     onToggle,
-    onStartFocus,
     onEdit,
     onDelete,
     canMutate = true,
@@ -90,7 +89,6 @@ const TaskList = ({
                         key={task.id}
                         task={task}
                         onToggle={onToggle}
-                        onStartFocus={onStartFocus}
                         onEdit={onEdit}
                         onDelete={onDelete}
                         canMutate={canMutate}

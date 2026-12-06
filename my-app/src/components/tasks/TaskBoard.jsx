@@ -3,9 +3,9 @@ import Checkbox from '../ui/Checkbox'
 import { STATUS_LABELS, TASK_STATUSES } from '../../constants/taskMeta'
 import { CATEGORY_LABELS } from '../../constants/taskMeta'
 import { Link } from 'react-router-dom'
-import { Pencil, Play, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 
-const TaskBoard = ({ tasks, onToggle, onStartFocus, onEdit, onDelete, canMutate = true }) => (
+const TaskBoard = ({ tasks, onToggle, onEdit, onDelete, canMutate = true }) => (
     <div className="grid gap-3 xl:grid-cols-3">
         {TASK_STATUSES.map((status) => {
             const columnTasks = tasks.filter((task) => task.status === status)
@@ -48,11 +48,6 @@ const TaskBoard = ({ tasks, onToggle, onStartFocus, onEdit, onDelete, canMutate 
                                     <span className="truncate text-[10px] text-content-subtle">{CATEGORY_LABELS[task.category] ?? task.category}</span>
                                     <span className="ml-auto text-[10px] text-content-muted">{task.due}</span>
                                 </div>
-                                {status !== 'completed' && onStartFocus && (
-                                    <button type="button" onClick={() => onStartFocus(task.id)} className="ml-6 mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-primary hover:text-primary-hover">
-                                        <Play className="h-2.5 w-2.5 fill-current" /> Start Focus
-                                    </button>
-                                )}
                             </article>
                         ))}
                     </div>

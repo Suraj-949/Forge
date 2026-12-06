@@ -285,35 +285,6 @@ const TasksPage = () => {
         [source, tasks, patchTask]
     )
 
-    /*
-     * Starting focus is modelled as the in-progress state and is now persisted, so the
-     * status survives a reload. Recording the session itself belongs to Phase 3.
-     */
-    const startFocus = useCallback(
-        async (id) => {
-            if (source !== 'live') return
-
-            const current = tasks.find((task) => matchTaskId(task, id))
-
-            if (!current || current.status === 'completed') return
-
-            setTasks((rows) =>
-                rows.map((task) => (matchTaskId(task, id) ? { ...task, status: 'in-progress' } : task))
-            )
-
-            await patchTask(
-                id,
-                { status: 'in-progress' },
-                {
-                    title: 'Could not start focus',
-                    body: 'The status was not saved, so the list was reloaded from the server.',
-                },
-                current
-            )
-        },
-        [source, tasks, patchTask]
-    )
-
     const openCreate = () => {
         setEditingTask(null)
         setPanelMode('create')
@@ -542,7 +513,6 @@ const TasksPage = () => {
                                 activeTasks={activeTasks}
                                 completedTasks={completedTasks}
                                 onToggle={toggleAndPersist}
-                                onStartFocus={isPlaceholder ? undefined : startFocus}
                                 onEdit={openEdit}
                                 onDelete={setPendingDelete}
                                 canMutate={!isPlaceholder}
@@ -558,7 +528,6 @@ const TasksPage = () => {
                             <TaskBoard
                                 tasks={visible}
                                 onToggle={toggleAndPersist}
-                                onStartFocus={isPlaceholder ? undefined : startFocus}
                                 onEdit={openEdit}
                                 onDelete={setPendingDelete}
                                 canMutate={!isPlaceholder}

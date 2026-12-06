@@ -444,7 +444,6 @@ const HabitsPage = () => {
             <HabitDetailModal
                 open={Boolean(detailHabit)}
                 habit={detailHabit}
-                dayKeys={detailHabit ? (perHabit[detailHabit._id] ?? []) : []}
                 onClose={() => setDetail(null)}
             />
 
