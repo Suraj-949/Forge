@@ -17,7 +17,9 @@ const TONES = {
 const NotificationPanel = ({ items = [] }) => {
     const navigate = useNavigate()
     const [open, setOpen] = useState(false)
+    const [seenIds, setSeenIds] = useState(() => new Set())
     const rootRef = useRef(null)
+    const unreadCount = items.reduce((count, item) => count + Number(!seenIds.has(item.id)), 0)
 
     useEffect(() => {
         if (!open) return
@@ -46,18 +48,18 @@ const NotificationPanel = ({ items = [] }) => {
             <button
                 type="button"
                 onClick={() => setOpen((current) => !current)}
-                aria-label={`Notifications${items.length ? `, ${items.length} active` : ''}`}
+                aria-label={`Notifications, ${unreadCount} unread`}
                 aria-expanded={open}
                 className="relative rounded-control border border-border bg-surface p-1.5 text-content-muted transition hover:border-border-strong hover:text-content"
             >
                 <Bell className="h-3.5 w-3.5" strokeWidth={1.8} />
 
-                {items.length > 0 && (
+                {unreadCount > 0 && (
                     <span
                         aria-hidden="true"
                         className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-contrast"
                     >
-                        {items.length}
+                        {unreadCount}
                     </span>
                 )}
             </button>
@@ -71,7 +73,7 @@ const NotificationPanel = ({ items = [] }) => {
                     <div className="flex items-center justify-between border-b border-border px-3 py-2">
                         <span className="text-xs font-semibold text-content">Notifications</span>
                         <span className="text-[10px] tabular-nums text-content-subtle">
-                            {items.length} active
+                            {unreadCount} unread
                         </span>
                     </div>
 
@@ -87,39 +89,56 @@ const NotificationPanel = ({ items = [] }) => {
                         </div>
                     ) : (
                         <ul className="max-h-72 overflow-y-auto">
-                            {items.map((item) => (
-                                <li key={item.id}>
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            setOpen(false)
-                                            navigate(item.to)
-                                        }}
-                                        className="flex w-full items-start gap-2.5 border-b border-border px-3 py-2.5 text-left transition last:border-b-0 hover:bg-surface-raised"
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                                                TONES[item.tone] ?? TONES.primary
-                                            }`}
-                                        />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-xs font-medium text-content">
-                                                {item.title}
+                            {items.map((item) => {
+                                const isSeen = seenIds.has(item.id)
+
+                                return (
+                                    <li key={item.id}>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                                setSeenIds((current) => {
+                                                    if (current.has(item.id)) return current
+                                                    const next = new Set(current)
+                                                    next.add(item.id)
+                                                    return next
+                                                })
+                                                setOpen(false)
+                                                navigate(item.to)
+                                            }}
+                                            className="flex w-full items-start gap-2.5 border-b border-border px-3 py-2.5 text-left transition last:border-b-0 hover:bg-surface-raised"
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                                                    isSeen ? 'bg-content-subtle' : TONES[item.tone] ?? TONES.primary
+                                                }`}
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="flex items-center gap-1.5">
+                                                    <span className="block min-w-0 flex-1 truncate text-xs font-medium text-content">
+                                                        {item.title}
+                                                    </span>
+                                                    {isSeen && (
+                                                        <span className="shrink-0 rounded-control bg-surface-overlay px-1.5 py-0.5 text-[9px] font-semibold text-content-subtle">
+                                                            Seen
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span className="mt-0.5 flex items-center gap-1 text-[10px] text-content-subtle">
+                                                    {item.tone === 'danger' ? (
+                                                        <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
+                                                    ) : (
+                                                        <Clock className="h-2.5 w-2.5" strokeWidth={2} />
+                                                    )}
+                                                    {item.body}
+                                                </span>
                                             </span>
-                                            <span className="mt-0.5 flex items-center gap-1 text-[10px] text-content-subtle">
-                                                {item.tone === 'danger' ? (
-                                                    <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
-                                                ) : (
-                                                    <Clock className="h-2.5 w-2.5" strokeWidth={2} />
-                                                )}
-                                                {item.body}
-                                            </span>
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
+                                        </button>
+                                    </li>
+                                )
+                            })}
                         </ul>
                     )}
                 </div>

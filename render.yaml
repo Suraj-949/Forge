@@ -13,7 +13,7 @@
 
 services:
   - type: web
-    name: planner-api
+    name: forge-api
     runtime: docker
     plan: free # Free instances can spin down after inactivity.
     region: singapore
@@ -29,7 +29,7 @@ services:
       - key: CORS_ORIGINS
         fromService:
           type: web
-          name: planner-frontend
+          name: forge-frontend
           envVarKey: RENDER_EXTERNAL_URL
       - key: DATABASE_URL
         sync: false
@@ -39,7 +39,7 @@ services:
         value: info
 
   - type: web
-    name: planner-frontend
+    name: forge-frontend
     runtime: static
     buildCommand: npm ci && npm run build --workspace my-app
     staticPublishPath: ./my-app/dist
@@ -51,5 +51,5 @@ services:
       - key: VITE_BASE_BACKEND_URL
         fromService:
           type: web
-          name: planner-api
+          name: forge-api
           envVarKey: RENDER_EXTERNAL_URL
