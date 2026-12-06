@@ -7,6 +7,7 @@ import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import Checkbox from '../components/ui/Checkbox'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
+import PageAssociations from '../components/pages/PageAssociations'
 import { useTask, useTaskActions } from '../hooks/useTasks'
 import { errorMessage } from '../hooks/useResource'
 import { STATUS_LABELS, STATUS_VARIANTS, REMINDER_VARIANTS } from '../constants/taskMeta'
@@ -342,6 +343,8 @@ const TaskDetailPage = () => {
                                 )}
                             </div>
                         </section>
+
+                        <PageAssociations entityType="task" entityId={id} />
 
                         <section className="rounded-card border border-border bg-surface px-3 py-3">
                             <h2 className="label-xs text-content-subtle">Created</h2>

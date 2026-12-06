@@ -293,6 +293,79 @@
     }
 }
 
+.page-editor-content .tiptap {
+    min-height: 18rem;
+    color: var(--color-content);
+    line-height: 1.75;
+    outline: none;
+}
+
+.page-editor-content .tiptap > * + * {
+    margin-top: 0.75rem;
+}
+
+.page-editor-content .tiptap h1,
+.page-editor-content .tiptap h2,
+.page-editor-content .tiptap h3 {
+    margin-top: 1.5rem;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.page-editor-content .tiptap h1 { font-size: 1.6rem; }
+.page-editor-content .tiptap h2 { font-size: 1.3rem; }
+.page-editor-content .tiptap h3 { font-size: 1.1rem; }
+
+.page-editor-content .tiptap ul,
+.page-editor-content .tiptap ol {
+    padding-left: 1.5rem;
+}
+
+.page-editor-content .tiptap ul { list-style: disc; }
+.page-editor-content .tiptap ol { list-style: decimal; }
+
+.page-editor-content .tiptap a {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.page-editor-content .tiptap blockquote {
+    border-left: 3px solid var(--color-border-strong);
+    color: var(--color-content-muted);
+    padding-left: 1rem;
+}
+
+.page-editor-content .tiptap pre {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    padding: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+}
+
+.page-editor-content .tiptap ul[data-type="taskList"] {
+    list-style: none;
+    padding-left: 0;
+}
+
+.page-editor-content .tiptap li[data-type="taskItem"] {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.page-editor-content .tiptap li[data-type="taskItem"] > label {
+    margin-top: 0.35rem;
+}
+
+.page-editor-content .tiptap li[data-type="taskItem"] > div {
+    min-width: 0;
+    flex: 1;
+}
+
 /* Gentle movement keeps route changes and dialogs from appearing abruptly. */
 @keyframes forge-page-enter {
     from { opacity: 0; }

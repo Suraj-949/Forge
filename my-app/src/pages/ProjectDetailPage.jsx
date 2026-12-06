@@ -8,6 +8,7 @@ import Button from '../components/ui/Button'
 import StatCard from '../components/ui/StatCard'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import TaskRow from '../components/tasks/TaskRow'
+import PageAssociations from '../components/pages/PageAssociations'
 import { useProjects, useProjectActions } from '../hooks/useProjects'
 import { useGoals } from '../hooks/useGoals'
 import { useTasks, useTaskActions, useStats } from '../hooks/useTasks'
@@ -205,6 +206,8 @@ const ProjectDetailPage = () => {
                             </div>
                         )}
                     </section>
+
+                    <PageAssociations entityType="project" entityId={id} />
 
                     <div className="grid gap-3 sm:grid-cols-3">
                         <StatCard

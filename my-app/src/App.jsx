@@ -21,6 +21,9 @@ import FocusPage from './pages/FocusPage'
 import SettingsPage from './pages/SettingsPage'
 import HelpPage from './pages/HelpPage'
 import NotFound from './pages/NotFound'
+import PagesPage from './pages/PagesPage'
+import PageEditorPage from './pages/PageEditorPage'
+import JournalPage from './pages/JournalPage'
 
 // One guard, applied per route, so a new page cannot be added without one by forgetting
 // to wrap it.
@@ -67,6 +70,10 @@ function App() {
                     <Route path="/goals/:id" element={<GoalDetailPage />} />
 
                     <Route path="/habits" element={<HabitsPage />} />
+                    <Route path="/pages" element={<PagesPage />} />
+                    <Route path="/pages/:id" element={<PageEditorPage />} />
+                    <Route path="/journal" element={<JournalPage />} />
+                    <Route path="/journal/:date" element={<JournalPage />} />
                     <Route path="/planner" element={<PlannerPage />} />
                     <Route path="/calendar" element={<CalendarPage />} />
                     <Route path="/focus" element={<FocusPage />} />

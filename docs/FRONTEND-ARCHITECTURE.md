@@ -30,7 +30,7 @@ my-app/src/
 
 ## Routes
 
-Public routes are `/`, `/login`, and `/signup`. The authenticated application includes dashboard, tasks and task details, goals and goal details, projects and project details, habits, Weekly Plan, calendar, focus, settings, and help/docs. The Weekly Plan currently uses `/planner` and `PlannerPage.jsx` internally.
+Public routes are `/`, `/login`, and `/signup`. The authenticated application includes dashboard, tasks and task details, goals and goal details, projects and project details, habits, Pages and page details, dated Journal entries, Weekly Plan, calendar, focus, settings, and help/docs. The Weekly Plan currently uses `/planner` and `PlannerPage.jsx` internally.
 
 `/analytics` redirects to the dashboard because the standalone analytics page was removed. `/create-task` and `/timer` are legacy redirects. `PrivateRoute` provides the client-side navigation guard; API authorization remains the security boundary.
 

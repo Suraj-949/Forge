@@ -12,6 +12,8 @@ import {
     Settings,
     LifeBuoy,
     ClipboardList,
+    FileText,
+    BookOpen,
 } from 'lucide-react'
 
 const NAV_ICONS = {
@@ -23,6 +25,8 @@ const NAV_ICONS = {
     calendar: CalendarDays,
     focus: Timer,
     habits: Repeat,
+    pages: FileText,
+    journal: BookOpen,
     settings: Settings,
     help: LifeBuoy,
 }

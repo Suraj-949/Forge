@@ -9,6 +9,7 @@ const goalRoutes = require('./routes/goal.routes');
 const milestoneRoutes = require('./routes/milestone.routes');
 const projectRoutes = require('./routes/project.routes');
 const habitRoutes = require('./routes/habit.routes');
+const pageRoutes = require('./routes/page.routes');
 const { apiLimiter } = require('./middleware/rateLimit.middleware');
 const { csrfGuard } = require('./middleware/csrf.middleware');
 const { requestIdMiddleware } = require('./middleware/requestId.middleware');
@@ -64,28 +65,6 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 // First so every subsequent log line and error response carries the id.
 app.use(requestIdMiddleware);
 
-/*
- * TEMPORARY: per-request access log for tracking down the startup 429s.
- *
- * Registered before apiLimiter on purpose, so requests the limiter goes on to
- * reject are logged too. Only path, IP, method and time are recorded — never
- * bodies, cookies or auth headers. Delete once the burst is understood.
- */
-app.use((req, res, next) => {
-    const path = req.originalUrl.split('?')[0];
-
-    if (path === '/api' || path.startsWith('/api/')) {
-        console.log({
-            path: req.originalUrl,
-            ip: req.ip,
-            method: req.method,
-            time: new Date().toISOString(),
-        });
-    }
-
-    next();
-});
-
 app.use('/api', apiLimiter);
 
 app.get('/api/health', (req, res) => {
@@ -101,6 +80,7 @@ app.use('/api/goals', goalRoutes);
 app.use('/api/milestones', milestoneRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/habits', habitRoutes);
+app.use('/api/pages', pageRoutes);
 
 // Any request that reached this point matched no route.
 app.use((req, res, next) => {

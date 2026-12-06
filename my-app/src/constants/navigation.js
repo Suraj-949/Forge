@@ -14,6 +14,8 @@ export const PRIMARY_NAV = [
     { id: 'calendar', label: 'Calendar', to: '/calendar' },
     { id: 'focus', label: 'Focus', to: '/focus' },
     { id: 'habits', label: 'Habits', to: '/habits' },
+    { id: 'pages', label: 'Pages', to: '/pages' },
+    { id: 'journal', label: 'Journal', to: '/journal' },
 ]
 
 export const SECONDARY_NAV = [
@@ -36,6 +38,8 @@ export const PAGE_TITLES = {
     '/calendar': { title: 'Calendar', subtitle: 'Deadlines across the month.' },
     '/focus': { title: 'Focus', subtitle: 'One task, twenty-five minutes.' },
     '/habits': { title: 'Habits', subtitle: 'Repetition, tracked honestly.' },
+    '/pages': { title: 'Pages', subtitle: 'Notes and plans connected to your work.' },
+    '/journal': { title: 'Journal', subtitle: 'A private page for every day.' },
     '/settings': { title: 'Settings', subtitle: 'Profile, appearance and account session.' },
     '/help': { title: 'Help & Docs', subtitle: 'Guides for using Forge.' },
 }
@@ -44,6 +48,8 @@ export const PAGE_TITLES_DYNAMIC = [
     { match: /^\/projects\//, title: 'Project', subtitle: '' },
     { match: /^\/goals\//, title: 'Goal', subtitle: '' },
     { match: /^\/tasks\//, title: 'Task', subtitle: '' },
+    { match: /^\/pages\//, title: 'Page', subtitle: '' },
+    { match: /^\/journal\//, title: 'Journal', subtitle: '' },
 ]
 
 export const titleForPath = (pathname) => {

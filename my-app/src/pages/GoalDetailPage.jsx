@@ -10,6 +10,7 @@ import Input from '../components/ui/Input'
 import ProgressBar from '../components/ui/ProgressBar'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import TaskRow from '../components/tasks/TaskRow'
+import PageAssociations from '../components/pages/PageAssociations'
 import { useGoal, useGoalActions, useMilestones, useMilestoneActions } from '../hooks/useGoals'
 import { useTasks, useTaskActions } from '../hooks/useTasks'
 import { useProjects } from '../hooks/useProjects'
@@ -263,6 +264,8 @@ const GoalDetailPage = () => {
                             </p>
                         )}
                     </section>
+
+                    <PageAssociations entityType="goal" entityId={id} />
 
                     <div className="grid gap-3 xl:grid-cols-2">
                         {/* Milestones */}

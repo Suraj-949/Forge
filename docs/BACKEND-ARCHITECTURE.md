@@ -23,7 +23,7 @@ backend/
 └── src/
     ├── app.js              # middleware and route mounting
     ├── db/db.js            # Prisma client lifecycle and env checks
-    ├── routes/             # auth, tasks, goals, milestones, projects, habits
+    ├── routes/             # auth, tasks, goals, milestones, projects, habits, pages
     ├── controllers/        # HTTP input/output and Prisma operations
     ├── services/           # shared domain operations and derived progress
     ├── middleware/         # auth, rate limits, CSRF, request IDs
@@ -36,7 +36,7 @@ Controllers and services use Prisma Client; there are no Mongoose models. The Pr
 
 ## API areas
 
-The API mounts authentication and user-owned resources under `/api`. Route modules live in `src/routes/`; they cover authentication, tasks, goals, milestones, projects, and habits. The health endpoint is `/api/health`.
+The API mounts authentication and user-owned resources under `/api`. Route modules live in `src/routes/`; they cover authentication, tasks, goals, milestones, projects, habits, Pages, and dated Journal entries. The health endpoint is `/api/health`.
 
 Protected routes obtain the user identity from a verified access token. Queries and writes for owned records must include that user scope. Prisma relations connect goals, milestones, projects, tasks, habits, and completions.
 
